@@ -15,16 +15,20 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-
-  /// 평소 쿼리용. 서버리스에서는 커넥션 풀러(pooled) 주소를 쓴다.
-  url = env("DATABASE_URL")
-
-  /// 마이그레이션용 직접 연결.
-  /// 마이그레이션은 advisory lock 같은 세션 단위 기능을 쓰는데, PgBouncer 의
-  /// transaction 모드를 통과하면 그게 깨진다. 로컬에서는 DATABASE_URL 과 같은
-  /// 값을 넣으면 된다.
-  directUrl = env("DIRECT_URL")
+  url      = env("DATABASE_URL")
 }
+
+/// 마이그레이션이 커넥션 풀러를 통과하는 것에 대해
+///
+/// 원래 `directUrl` 로 마이그레이션용 직접 연결을 분리했지만, 환경 변수를 하나 더
+/// 요구해서 배포를 깨뜨렸기 때문에 되돌렸다. 지금은 마이그레이션도 DATABASE_URL 로
+/// 나간다.
+///
+/// 나중에 `prisma migrate deploy` 가 advisory lock 관련으로 멈추거나 실패하면
+/// (PgBouncer transaction 모드에서 세션 단위 락이 유지되지 않아 생긴다) 둘 중 하나로
+/// 해결한다:
+///   1) 배포 환경에 PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=true 추가, 또는
+///   2) directUrl 을 다시 도입하고 DIRECT_URL(직접 연결 주소)을 함께 설정
 
 /// Auth.js 표준 모델. 소셜 계정으로 로그인한 사람.
 model User {
