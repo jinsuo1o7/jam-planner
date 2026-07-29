@@ -1,9 +1,13 @@
 // Jam Planner — 합주/모임 일정 조율
 // 설계 근거: docs/superpowers/specs/2026-07-29-jam-planner-design.md
 //
-// 로그인이 없으므로 User 모델을 만들지 않는다.
-// - 표시용 신원 = Participant.name
-// - 권한용 신원 = Participant.id (UUID, 클라이언트 localStorage 에 보관)
+// 신원 모델 (소셜 로그인 도입 후)
+// - 권한용 신원 = User (Auth.js 세션). 참여·투표·관리 모두 로그인이 필요하다.
+// - 표시용 신원 = Participant.name (일정마다 다르게 쓸 수 있다. 예: "지수(기타)")
+//
+// Participant.userId / Planner.ownerId 가 nullable 인 것은 로그인 도입 이전에
+// 만들어진 데이터를 지우지 않기 위해서다. 새로 만들어지는 행은 애플리케이션에서
+// 항상 채운다.
 
 generator client {
   provider = "prisma-client-js"
@@ -14,11 +18,71 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// Auth.js 표준 모델. 소셜 계정으로 로그인한 사람.
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+
+  accounts     Account[]
+  sessions     Session[]
+  /// 내가 만든 일정
+  ownedPlanners Planner[]
+  /// 내가 참여한 일정
+  participations Participant[]
+}
+
+/// Auth.js 표준 모델. 한 User 에 여러 소셜 계정(카카오/구글)을 연결할 수 있다.
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+/// Auth.js 표준 모델. DB 세션 전략을 쓰므로 세션이 여기에 저장된다.
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Auth.js 표준 모델. 이메일 로그인을 쓰지 않아도 어댑터가 요구한다.
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
 model Planner {
   /// nanoid(10) — 짧은 공유 링크용. 애플리케이션에서 생성한다.
   id          String    @id
   title       String
   description String?
+
+  /// 만든 사람. 관리 권한의 1차 근거. 로그인 도입 이전 일정은 null.
+  ownerId String?
 
   /// 조율 대상 날짜 범위 (양끝 포함). 시각 정보 없는 날짜.
   startDate DateTime @db.Date
@@ -35,7 +99,8 @@ model Planner {
   /// IANA 타임존. 모든 참여자가 이 기준으로 시간표를 본다.
   timezone String
 
-  /// 관리자 인증용. 로그인 대신 사용한다.
+  /// 로그인 도입 이전에 만들어진 일정을 위한 보조 권한 근거.
+  /// 새 일정은 ownerId 로 판정하므로 이 값은 폴백으로만 쓴다.
   adminKey String @unique @default(uuid(4))
 
   /// 마감 시각. null 이면 응답 가능.
@@ -44,33 +109,37 @@ model Planner {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
+  owner        User?            @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   participants Participant[]
   songs        SongSuggestion[]
+
+  @@index([ownerId])
 }
 
+/// 한 사람의 "이 일정에서의 참여". 신원은 userId 가, 표시는 name 이 담당한다.
 model Participant {
-  /// localStorage 에 저장되는 토큰 겸 PK.
   id        String @id @default(uuid(4))
   plannerId String
 
-  /// 화면에 보여줄 원본 이름.
+  /// 로그인한 사용자. 로그인 도입 이전 참여는 null.
+  userId String?
+
+  /// 화면에 보여줄 이름. 기본값은 소셜 프로필 이름이고 일정마다 바꿀 수 있다.
+  /// 신원이 userId 로 판정되므로 이름이 겹쳐도 문제되지 않는다.
   name String
-
-  /// 중복 판정용 정규화 값 (trim + 연속 공백 축약 + 소문자).
-  nameKey String
-
-  /// 추후 "다른 기기에서 이어받기" 를 붙일 자리. MVP 에서는 항상 null.
-  pinHash String?
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   planner      Planner          @relation(fields: [plannerId], references: [id], onDelete: Cascade)
+  user         User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
   availability Availability[]
   votes        SongVote[]
   songs        SongSuggestion[]
 
-  @@unique([plannerId, nameKey])
+  /// 한 사용자는 한 일정에 한 번만 참여한다.
+  /// Postgres 의 unique 는 NULL 을 중복으로 보지 않으므로 예전 익명 행은 서로 충돌하지 않는다.
+  @@unique([plannerId, userId])
   @@index([plannerId])
 }
 

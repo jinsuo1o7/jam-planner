@@ -4,7 +4,9 @@ import { notFound } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ManagePanel } from '@/components/planner/ManagePanel'
-import { getPlannerSummary, listParticipantNames } from '@/lib/queries/planner'
+import { getSessionUser } from '@/lib/auth'
+import { canManagePlanner } from '@/lib/participant'
+import { getPlannerOwnerId, getPlannerSummary, listParticipantNames } from '@/lib/queries/planner'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -18,7 +20,12 @@ export default async function ManagePage({ params }: Props) {
   const planner = await getPlannerSummary(id)
   if (!planner) notFound()
 
-  const participants = await listParticipantNames(id)
+  const [participants, canManage, ownerId, user] = await Promise.all([
+    listParticipantNames(id),
+    canManagePlanner(id),
+    getPlannerOwnerId(id),
+    getSessionUser(),
+  ])
 
   return (
     <div className="flex flex-1 flex-col">
@@ -40,6 +47,9 @@ export default async function ManagePage({ params }: Props) {
           description={planner.description}
           closed={planner.closedAt !== null}
           participants={participants}
+          canManage={canManage}
+          claimable={ownerId === null}
+          isLoggedIn={user !== null}
         />
       </main>
     </div>

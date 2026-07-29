@@ -1,15 +1,15 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Heart, LoaderCircle, Lock, Music4, Plus, Trash2 } from 'lucide-react'
+import { Heart, LoaderCircle, Lock, LogIn, Music4, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { NameGate } from '@/components/planner/NameGate'
-import { useParticipantSession } from '@/hooks/useParticipantSession'
 import { addSong, deleteSong, fetchSongs, toggleSongVote } from '@/lib/actions/song'
 import type { SongItem } from '@/lib/queries/song'
 import { cn } from '@/lib/utils'
@@ -18,20 +18,26 @@ type Props = {
   plannerId: string
   closed: boolean
   initialSongs: SongItem[]
+  /** 참여 중인 사람만 제안·투표할 수 있다 */
+  canWrite: boolean
+  isLoggedIn: boolean
 }
 
-export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
-  const { phase, session, join, invalidate } = useParticipantSession(plannerId)
-  const participantId = session?.participantId ?? null
+type ActionError = { error: string; needsAuth?: boolean }
 
+function isActionError(value: unknown): value is ActionError {
+  return typeof value === 'object' && value !== null && 'error' in value
+}
+
+export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLoggedIn }: Props) {
+  const router = useRouter()
   const queryClient = useQueryClient()
-  const queryKey = ['songs', plannerId, participantId]
+  const queryKey = ['songs', plannerId, canWrite]
 
   const { data: songs = initialSongs } = useQuery({
     queryKey,
-    queryFn: () => fetchSongs(plannerId, participantId),
-    // 신원을 모르는 SSR 결과를 초기값으로 쓰고, 세션이 붙으면 내 표까지 다시 읽는다.
-    initialData: participantId === null ? initialSongs : undefined,
+    queryFn: () => fetchSongs(plannerId),
+    initialData: initialSongs,
     refetchInterval: 20_000,
   })
 
@@ -39,15 +45,18 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
   const [artist, setArtist] = useState('')
   const [isAdding, startAdding] = useTransition()
 
-  function handleActionError(result: { error: string; expired?: boolean }) {
-    if (result.expired) invalidate()
-    toast.error(result.error)
+  function handleError(error: unknown, fallback: string) {
+    if (isActionError(error)) {
+      if (error.needsAuth) router.refresh()
+      toast.error(error.error)
+      return
+    }
+    toast.error(fallback)
   }
 
   const vote = useMutation({
     mutationFn: async (songId: string) => {
-      if (!participantId) throw new Error('no session')
-      const result = await toggleSongVote({ plannerId, participantId, songId })
+      const result = await toggleSongVote({ plannerId, songId })
       if (!result.ok) throw result
       return songId
     },
@@ -70,39 +79,27 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
     },
     onError: (error, _songId, context) => {
       queryClient.setQueryData(queryKey, context?.previous)
-      if (error && typeof error === 'object' && 'error' in error) {
-        handleActionError(error as { error: string; expired?: boolean })
-      } else {
-        toast.error('투표하지 못했어요')
-      }
+      handleError(error, '투표하지 못했어요')
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
 
   const remove = useMutation({
     mutationFn: async (songId: string) => {
-      if (!participantId) throw new Error('no session')
-      const result = await deleteSong({ plannerId, participantId, songId })
+      const result = await deleteSong({ plannerId, songId })
       if (!result.ok) throw result
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-    onError: (error) => {
-      if (error && typeof error === 'object' && 'error' in error) {
-        handleActionError(error as { error: string; expired?: boolean })
-      } else {
-        toast.error('곡을 지우지 못했어요')
-      }
-    },
+    onError: (error) => handleError(error, '곡을 지우지 못했어요'),
   })
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (!participantId) return
 
     startAdding(async () => {
-      const result = await addSong({ plannerId, participantId, title, artist, memo: '' })
+      const result = await addSong({ plannerId, title, artist, memo: '' })
       if (!result.ok) {
-        handleActionError(result)
+        handleError(result, '곡을 추가하지 못했어요')
         return
       }
       setTitle('')
@@ -111,21 +108,11 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
     })
   }
 
-  if (phase === 'checking') {
-    return (
-      <div className="flex flex-1 items-center justify-center py-20 text-muted-foreground">
-        <LoaderCircle className="size-5 animate-spin" />
-      </div>
-    )
-  }
-
   const maxVotes = songs.reduce((max, song) => Math.max(max, song.voteCount), 0)
 
   return (
     <div className="flex flex-1 flex-col gap-5 px-4 pt-4 pb-8">
-      {/* 마감돼도, 이름을 넣지 않아도 목록은 항상 볼 수 있다.
-          그래서 제안 폼은 참여한 사람에게만 위쪽에 보여주고,
-          이름 입력은 목록 아래로 내려 열람을 가리지 않게 한다. */}
+      {/* 마감돼도, 로그인하지 않아도 목록은 항상 볼 수 있다. */}
       {closed && (
         <p className="flex items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
           <Lock className="size-4 shrink-0" />
@@ -133,56 +120,49 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
         </p>
       )}
 
-      {phase === 'joined' &&
-        !closed && (
-          <form onSubmit={submit} className="rounded-2xl border bg-card p-4 shadow-sm">
-            <p className="text-sm font-medium">하고 싶은 곡 제안하기</p>
-            <div className="mt-3 space-y-2.5">
-              <div className="space-y-1.5">
-                <Label htmlFor="song-title" className="sr-only">
-                  곡 제목
-                </Label>
-                <Input
-                  id="song-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="곡 제목"
-                  maxLength={80}
-                  autoComplete="off"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="song-artist" className="sr-only">
-                  아티스트
-                </Label>
-                <Input
-                  id="song-artist"
-                  value={artist}
-                  onChange={(e) => setArtist(e.target.value)}
-                  placeholder="아티스트 (선택)"
-                  maxLength={60}
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-            <Button
-              type="submit"
-              className="mt-3 h-11 w-full"
-              disabled={isAdding || title.trim() === ''}
-            >
-              {isAdding ? <LoaderCircle className="animate-spin" /> : <Plus />}
-              추가
-            </Button>
-          </form>
-        )}
+      {canWrite && !closed && (
+        <form onSubmit={submit} className="rounded-2xl border bg-card p-4 shadow-sm">
+          <p className="text-sm font-medium">하고 싶은 곡 제안하기</p>
+          <div className="mt-3 space-y-2.5">
+            <Label htmlFor="song-title" className="sr-only">
+              곡 제목
+            </Label>
+            <Input
+              id="song-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="곡 제목"
+              maxLength={80}
+              autoComplete="off"
+            />
+            <Label htmlFor="song-artist" className="sr-only">
+              아티스트
+            </Label>
+            <Input
+              id="song-artist"
+              value={artist}
+              onChange={(e) => setArtist(e.target.value)}
+              placeholder="아티스트 (선택)"
+              maxLength={60}
+              autoComplete="off"
+            />
+          </div>
+          <Button
+            type="submit"
+            className="mt-3 h-11 w-full"
+            disabled={isAdding || title.trim() === ''}
+          >
+            {isAdding ? <LoaderCircle className="animate-spin" /> : <Plus />}
+            추가
+          </Button>
+        </form>
+      )}
 
       {songs.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-14 text-center">
           <Music4 className="size-6 text-muted-foreground" />
           <p className="mt-3 font-medium">아직 제안된 곡이 없어요</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            하고 싶은 곡을 먼저 올려 보세요.
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">하고 싶은 곡을 먼저 올려 보세요.</p>
         </div>
       ) : (
         <ul className="space-y-2.5">
@@ -227,9 +207,13 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  // 이름이 없을 때 아무 반응 없이 막지 않고, 무엇을 해야 하는지 알려준다.
-                  if (!participantId) {
-                    toast.info('이름을 입력하면 투표할 수 있어요')
+                  // 막기만 하지 않고 무엇을 해야 하는지 알려준다.
+                  if (!canWrite) {
+                    toast.info(
+                      isLoggedIn
+                        ? '이 일정에 참여하면 투표할 수 있어요'
+                        : '로그인하면 투표할 수 있어요'
+                    )
                     return
                   }
                   vote.mutate(song.id)
@@ -253,17 +237,27 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
         </ul>
       )}
 
-      {/* 이름 입력은 목록 아래. 열람이 먼저다. */}
-      {phase === 'anonymous' && !closed && (
-        <div className="border-t pt-5">
-          <NameGate plannerId={plannerId} onJoined={join} />
+      {/* 참여 안내는 목록 아래. 열람이 먼저다. */}
+      {!canWrite && !closed && (
+        <div className="rounded-2xl border border-dashed p-4 text-center">
+          <p className="text-sm text-muted-foreground">
+            {isLoggedIn
+              ? '이 일정에 참여하면 곡을 제안하고 투표할 수 있어요.'
+              : '로그인하고 참여하면 곡을 제안하고 투표할 수 있어요.'}
+          </p>
+          <Button asChild className="mt-3 h-11">
+            <Link
+              href={
+                isLoggedIn
+                  ? `/planner/${plannerId}`
+                  : `/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}/songs`)}`
+              }
+            >
+              {isLoggedIn ? '참여하러 가기' : <LogIn />}
+              {isLoggedIn ? '' : '로그인'}
+            </Link>
+          </Button>
         </div>
-      )}
-
-      {phase === 'joined' && !closed && (
-        <p className="text-center text-xs text-muted-foreground">
-          마음에 드는 곡에 하트를 누르면 인기순으로 정렬돼요.
-        </p>
       )}
     </div>
   )

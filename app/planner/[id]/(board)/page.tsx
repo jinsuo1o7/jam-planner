@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { ParticipationPanel } from '@/components/planner/ParticipationPanel'
-import { getPlannerSummary } from '@/lib/queries/planner'
+import { getSessionUser } from '@/lib/auth'
+import { getMyParticipation, getPlannerSummary } from '@/lib/queries/planner'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -20,6 +21,11 @@ export default async function ParticipatePage({ params }: Props) {
   const planner = await getPlannerSummary(id)
   if (!planner) notFound()
 
+  /* 로그인 덕분에 서버가 신원을 알기 때문에 내 선택을 첫 렌더에 복원한다.
+     예전에는 토큰이 브라우저에만 있어 마운트 후 한 번 더 요청해야 했다. */
+  const user = await getSessionUser()
+  const me = user ? await getMyParticipation(id, user.id) : null
+
   return (
     <>
       {planner.description && (
@@ -31,6 +37,10 @@ export default async function ParticipatePage({ params }: Props) {
         plannerId={planner.id}
         grid={planner.grid}
         closed={planner.closedAt !== null}
+        me={me ? { participantId: me.participantId, name: me.name } : null}
+        initialSlots={me?.slots ?? []}
+        isLoggedIn={user !== null}
+        profileName={user?.name ?? ''}
       />
     </>
   )

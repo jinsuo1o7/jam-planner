@@ -8,18 +8,15 @@ import { Button } from '@/components/ui/button'
 import { QrCode } from '@/components/share/QrCode'
 import { ShareButton } from '@/components/share/ShareButton'
 import { ShareLinkField } from '@/components/share/ShareLinkField'
-import { SaveAdminKey } from '@/components/planner/SaveAdminKey'
 import { prisma } from '@/lib/db'
+import { canManagePlanner } from '@/lib/participant'
 import { formatDateOnly, formatMinuteOfDay } from '@/lib/slots'
 
 export const metadata: Metadata = {
   title: '링크 공유',
 }
 
-type Props = {
-  params: Promise<{ id: string }>
-  searchParams: Promise<{ key?: string | string[] }>
-}
+type Props = { params: Promise<{ id: string }> }
 
 async function resolveOrigin(): Promise<string> {
   if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL
@@ -29,9 +26,8 @@ async function resolveOrigin(): Promise<string> {
   return `${proto}://${host}`
 }
 
-export default async function SharePage({ params, searchParams }: Props) {
+export default async function SharePage({ params }: Props) {
   const { id } = await params
-  const { key } = await searchParams
 
   const planner = await prisma.planner.findUnique({
     where: { id },
@@ -43,20 +39,17 @@ export default async function SharePage({ params, searchParams }: Props) {
       startMinute: true,
       endMinute: true,
       slotMinutes: true,
-      adminKey: true,
     },
   })
 
   if (!planner) notFound()
 
-  const providedKey = Array.isArray(key) ? key[0] : key
-  const isOwner = providedKey === planner.adminKey
+  // 관리 권한이 계정에 붙으므로 더 이상 URL 로 키를 넘기지 않는다.
+  const isOwner = await canManagePlanner(planner.id)
   const url = `${await resolveOrigin()}/planner/${planner.id}`
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pt-10 pb-10">
-      {isOwner && <SaveAdminKey plannerId={planner.id} adminKey={planner.adminKey} />}
-
       <div className="flex size-12 items-center justify-center rounded-2xl bg-accent text-primary">
         <CircleCheckBig className="size-6" />
       </div>
@@ -116,7 +109,7 @@ export default async function SharePage({ params, searchParams }: Props) {
 
       {isOwner && (
         <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-          관리자 권한을 이 기기에 저장했어요. 이 기기에서 일정을 수정하거나 마감할 수 있습니다.
+          이 일정의 관리자예요. 어느 기기에서 로그인해도 수정하거나 마감할 수 있습니다.
         </p>
       )}
     </main>

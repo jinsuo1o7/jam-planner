@@ -76,46 +76,76 @@ export type PlannerCard = {
   endDate: string
   closed: boolean
   participantCount: number
+  isOwner: boolean
 }
 
 /**
- * 브라우저가 기억하는 id 들로 일정 요약을 읽는다. 이미 삭제된 일정은 빠진다.
+ * 내가 만들었거나 참여한 일정.
  *
- * id 를 아는 것 자체가 곧 공유 링크를 아는 것이므로, 이 조회로 새로 노출되는
- * 정보는 없다.
+ * 로그인 도입 전에는 브라우저에 저장된 id 목록에 의존했다. 이제 서버가
+ * 신원을 알기 때문에 기기와 무관하게 같은 목록이 나온다.
  */
-export async function listPlannersByIds(ids: string[]): Promise<PlannerCard[]> {
-  if (ids.length === 0) return []
-
+export async function listMyPlanners(userId: string): Promise<PlannerCard[]> {
   const planners = await prisma.planner.findMany({
-    where: { id: { in: ids } },
+    where: {
+      OR: [{ ownerId: userId }, { participants: { some: { userId } } }],
+    },
     select: {
       id: true,
       title: true,
       startDate: true,
       endDate: true,
       closedAt: true,
+      ownerId: true,
+      updatedAt: true,
       _count: { select: { participants: true } },
     },
+    orderBy: { updatedAt: 'desc' },
+    take: 20,
   })
 
-  const byId = new Map(planners.map((planner) => [planner.id, planner]))
+  return planners.map((planner) => ({
+    id: planner.id,
+    title: planner.title,
+    startDate: formatDateOnly(planner.startDate),
+    endDate: formatDateOnly(planner.endDate),
+    closed: planner.closedAt !== null,
+    participantCount: planner._count.participants,
+    isOwner: planner.ownerId === userId,
+  }))
+}
 
-  // 클라이언트가 보낸 순서(최신순)를 유지한다.
-  return ids.flatMap((id) => {
-    const planner = byId.get(id)
-    if (!planner) return []
-    return [
-      {
-        id: planner.id,
-        title: planner.title,
-        startDate: formatDateOnly(planner.startDate),
-        endDate: formatDateOnly(planner.endDate),
-        closed: planner.closedAt !== null,
-        participantCount: planner._count.participants,
-      },
-    ]
+/**
+ * 참여 화면이 SSR 단계에서 "이 일정에서의 나"와 기존 선택을 함께 읽는다.
+ *
+ * 로그인 전에는 토큰이 브라우저에만 있어 마운트 후 한 번 더 요청해야 했지만,
+ * 이제는 첫 렌더에 바로 복원된다.
+ */
+export async function getMyParticipation(plannerId: string, userId: string) {
+  const participant = await prisma.participant.findUnique({
+    where: { plannerId_userId: { plannerId, userId } },
+    select: {
+      id: true,
+      name: true,
+      availability: { select: { slotStart: true } },
+    },
   })
+  if (!participant) return null
+
+  return {
+    participantId: participant.id,
+    name: participant.name,
+    slots: participant.availability.map((row) => row.slotStart.toISOString()),
+  }
+}
+
+/** 소유자 없음(=로그인 도입 이전 일정)을 구분하는 데 쓴다. */
+export async function getPlannerOwnerId(plannerId: string): Promise<string | null> {
+  const planner = await prisma.planner.findUnique({
+    where: { id: plannerId },
+    select: { ownerId: true },
+  })
+  return planner?.ownerId ?? null
 }
 
 export async function listParticipantNames(plannerId: string) {

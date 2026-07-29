@@ -4,8 +4,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ChevronLeft, Lock, Settings2, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useLocalValue } from '@/hooks/useLocalValue'
-import { storageKeys } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -13,13 +11,23 @@ type Props = {
   title: string
   participantCount: number
   closed: boolean
+  /** 서버가 세션으로 판정한 관리 권한 */
+  canManage: boolean
+  /** 로그인 상태 표시 영역 (Server Component 를 슬롯으로 받는다) */
+  userSlot?: React.ReactNode
 }
 
 /** 참여 화면과 결과 화면을 오가는 상단 고정 헤더. */
-export function PlannerHeader({ plannerId, title, participantCount, closed }: Props) {
+export function PlannerHeader({
+  plannerId,
+  title,
+  participantCount,
+  closed,
+  canManage,
+  userSlot,
+}: Props) {
   const pathname = usePathname()
   const base = `/planner/${plannerId}`
-  const isAdmin = useLocalValue(storageKeys.admin(plannerId)) !== null
 
   const tabs = [
     { href: base, label: '시간' },
@@ -53,8 +61,10 @@ export function PlannerHeader({ plannerId, title, participantCount, closed }: Pr
             </p>
           </div>
 
-          {/* 관리자 키가 이 기기에 있을 때만 관리 화면을 안내한다 */}
-          {isAdmin && (
+          {userSlot}
+
+          {/* 만든 사람에게만 관리 화면을 안내한다 */}
+          {canManage && (
             <Button asChild variant="ghost" size="icon" className="size-10 shrink-0">
               <Link href={`${base}/manage`} aria-label="일정 관리">
                 <Settings2 />

@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { ArrowRight, Hand, Link2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { RecentPlanners } from '@/components/planner/RecentPlanners'
+import { UserMenu } from '@/components/auth/UserMenu'
+import { MyPlanners } from '@/components/planner/MyPlanners'
 
 /**
  * 랜딩. 히어로는 이 서비스의 주장 그 자체 — "겹치는 시간이 눈에 보인다" — 를
@@ -91,9 +92,12 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pt-10 pb-12">
       <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-2">
           <p className="text-sm font-medium tracking-wide text-primary">Jam Planner</p>
-          <ThemeToggle className="-mt-2 -mr-2 size-9 text-muted-foreground" />
+          <div className="-mt-2 -mr-2 flex items-center gap-0.5">
+            <UserMenu />
+            <ThemeToggle className="size-9 text-muted-foreground" />
+          </div>
         </div>
 
         <h1 className="mt-4 text-[2.5rem] leading-[1.08] font-semibold tracking-tight text-balance">
@@ -115,7 +119,7 @@ export default function Home() {
         </Button>
       </div>
 
-      <RecentPlanners />
+      <MyPlanners />
 
       <div className="animate-in fade-in slide-in-from-bottom-3 mt-9 duration-700">
         <HeroGrid />

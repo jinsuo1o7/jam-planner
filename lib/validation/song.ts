@@ -8,7 +8,6 @@ import { z } from 'zod'
  */
 export const addSongSchema = z.object({
   plannerId: z.string().min(1),
-  participantId: z.string().min(1),
   title: z
     .string()
     .trim()

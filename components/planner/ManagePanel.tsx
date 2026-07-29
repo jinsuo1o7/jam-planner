@@ -1,8 +1,17 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { LoaderCircle, Lock, LockOpen, Trash2, TriangleAlert, UserRoundX } from 'lucide-react'
+import {
+  KeyRound,
+  LoaderCircle,
+  Lock,
+  LockOpen,
+  Trash2,
+  TriangleAlert,
+  UserRoundX,
+} from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -11,6 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useLocalValue } from '@/hooks/useLocalValue'
 import {
+  claimPlanner,
   deletePlanner,
   removeParticipant,
   setPlannerClosed,
@@ -25,19 +35,32 @@ type Props = {
   description: string | null
   closed: boolean
   participants: { id: string; name: string }[]
+  /** 서버가 판정한 관리 권한 */
+  canManage: boolean
+  /** 소유자가 없는 예전 일정 — adminKey 로 권한을 이어받을 수 있다 */
+  claimable: boolean
+  isLoggedIn: boolean
 }
 
 /**
  * 관리자 화면.
  *
- * 권한은 생성 시 발급된 adminKey 로만 판정한다. 키는 이 기기의 localStorage 에
- * 있으므로 서버는 SSR 시점에 관리자인지 알 수 없다 — 그래서 화면 자체는 누구나
- * 열 수 있게 두고, 키가 없으면 안내만 보여준다. 실제 검증은 모든 액션에서
- * 서버가 다시 한다.
+ * 권한은 서버가 세션으로 판정하고(`canManage`), 이 컴포넌트는 그 결과만 그린다.
+ * 모든 액션은 서버에서 다시 검증하므로, 이 화면을 억지로 열어도 아무것도 못 한다.
  */
-export function ManagePanel({ plannerId, title, description, closed, participants }: Props) {
-  const adminKey = useLocalValue(storageKeys.admin(plannerId))
+export function ManagePanel({
+  plannerId,
+  title,
+  description,
+  closed,
+  participants,
+  canManage,
+  claimable,
+  isLoggedIn,
+}: Props) {
   const router = useRouter()
+  // 예전 일정의 관리자 키는 아직 브라우저에만 있다.
+  const legacyKey = useLocalValue(storageKeys.admin(plannerId))
 
   const [draftTitle, setDraftTitle] = useState(title)
   const [draftDescription, setDraftDescription] = useState(description ?? '')
@@ -56,16 +79,51 @@ export function ManagePanel({ plannerId, title, description, closed, participant
     })
   }
 
-  if (!adminKey) {
+  if (!canManage) {
+    // 로그인 이전에 만든 일정 + 이 기기에 키가 남아 있음 → 계정으로 이어받는다.
+    if (claimable && legacyKey && isLoggedIn) {
+      return (
+        <div className="rounded-2xl border bg-card p-5 text-center shadow-sm">
+          <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-accent text-primary">
+            <KeyRound className="size-5" />
+          </div>
+          <h2 className="mt-4 font-semibold">관리 권한을 계정에 연결할까요?</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            로그인 기능이 생기기 전에 만든 일정이에요. 이 기기에 남아 있는 관리자 키로 지금
+            계정에 연결하면, 다른 기기에서도 관리할 수 있습니다.
+          </p>
+          <Button
+            className="mt-4 h-11 w-full"
+            disabled={isPending}
+            onClick={() =>
+              run(() => claimPlanner({ plannerId, adminKey: legacyKey }), '계정에 연결했어요')
+            }
+          >
+            {isPending && <LoaderCircle className="animate-spin" />}
+            내 계정에 연결
+          </Button>
+        </div>
+      )
+    }
+
     return (
       <div className="rounded-2xl border bg-card p-5 text-center shadow-sm">
         <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
           <Lock className="size-5" />
         </div>
-        <h2 className="mt-4 font-semibold">이 기기에는 관리자 권한이 없어요</h2>
+        <h2 className="mt-4 font-semibold">관리 권한이 없어요</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-          일정을 만든 기기에서만 수정하거나 마감할 수 있어요. 만든 사람에게 부탁해 주세요.
+          일정을 만든 사람만 수정하거나 마감할 수 있어요.
         </p>
+        {!isLoggedIn && (
+          <Button asChild variant="outline" className="mt-4 h-11 w-full">
+            <Link
+              href={`/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}/manage`)}`}
+            >
+              로그인
+            </Link>
+          </Button>
+        )}
       </div>
     )
   }
@@ -99,15 +157,13 @@ export function ManagePanel({ plannerId, title, description, closed, participant
         <Button
           className="mt-3 h-11 w-full"
           disabled={
-            isPending ||
-            (draftTitle === title && draftDescription === (description ?? ''))
+            isPending || (draftTitle === title && draftDescription === (description ?? ''))
           }
           onClick={() =>
             run(
               () =>
                 updatePlannerInfo({
                   plannerId,
-                  adminKey,
                   title: draftTitle,
                   description: draftDescription,
                 }),
@@ -136,7 +192,7 @@ export function ManagePanel({ plannerId, title, description, closed, participant
           disabled={isPending}
           onClick={() =>
             run(
-              () => setPlannerClosed({ plannerId, adminKey, closed: !closed }),
+              () => setPlannerClosed({ plannerId, closed: !closed }),
               closed ? '다시 열었어요' : '마감했어요'
             )
           }
@@ -149,8 +205,7 @@ export function ManagePanel({ plannerId, title, description, closed, participant
       <section className="rounded-2xl border bg-card p-4 shadow-sm">
         <h2 className="font-semibold">참여자 {participants.length}명</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-          기기를 바꿔서 자기 응답을 수정할 수 없게 된 사람은, 여기서 지우면 같은 이름으로 다시
-          참여할 수 있어요.
+          지운 사람은 다시 참여할 수 있어요.
         </p>
         {participants.length > 0 && (
           <ul className="mt-3 divide-y">
@@ -165,12 +220,7 @@ export function ManagePanel({ plannerId, title, description, closed, participant
                   aria-label={`${participant.name} 참여 취소`}
                   onClick={() =>
                     run(
-                      () =>
-                        removeParticipant({
-                          plannerId,
-                          adminKey,
-                          participantId: participant.id,
-                        }),
+                      () => removeParticipant({ plannerId, participantId: participant.id }),
                       `${participant.name} 님을 지웠어요`
                     )
                   }
@@ -206,7 +256,7 @@ export function ManagePanel({ plannerId, title, description, closed, participant
               variant="destructive"
               className="h-11 flex-1"
               disabled={isPending}
-              onClick={() => run(() => deletePlanner({ plannerId, adminKey }))}
+              onClick={() => run(() => deletePlanner({ plannerId }))}
             >
               {isPending && <LoaderCircle className="animate-spin" />}
               정말 삭제

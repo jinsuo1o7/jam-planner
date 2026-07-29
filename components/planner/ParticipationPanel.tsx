@@ -2,14 +2,14 @@
 
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
-import { Check, ChartNoAxesColumn, CircleAlert, Info, LoaderCircle, Lock } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ChartNoAxesColumn, Check, CircleAlert, Info, LoaderCircle, Lock, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { SelectableGrid } from '@/components/schedule/SelectableGrid'
-import { NameGate } from '@/components/planner/NameGate'
+import { JoinForm } from '@/components/planner/JoinForm'
 import { useAutosave } from '@/hooks/useAutosave'
-import { useParticipantSession } from '@/hooks/useParticipantSession'
 import { saveAvailability } from '@/lib/actions/availability'
 import type { GridSpecDTO } from '@/lib/slots'
 
@@ -17,6 +17,12 @@ type Props = {
   plannerId: string
   grid: GridSpecDTO
   closed: boolean
+  /** 이 일정에서의 나. 아직 참여하지 않았으면 null */
+  me: { participantId: string; name: string } | null
+  /** 서버에서 복원한 내 선택 (로그인 덕분에 첫 렌더부터 채워진다) */
+  initialSlots: string[]
+  isLoggedIn: boolean
+  profileName: string
 }
 
 /** 읽기 전용 격자에 넘기는 고정 값 — 매 렌더 새 객체를 만들지 않는다. */
@@ -55,62 +61,63 @@ function SaveIndicator({ state, onRetry }: { state: string; onRetry: () => void 
   return null
 }
 
-export function ParticipationPanel({ plannerId, grid, closed }: Props) {
-  const { phase, session, resumedSlots, join, invalidate } = useParticipantSession(plannerId)
-  const participantId = session?.participantId ?? null
-  const name = session?.name ?? ''
-
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-
-  // 서버에서 받아온 기존 선택을 한 번만 반영한다.
-  const [appliedFor, setAppliedFor] = useState<string | null>(null)
-  if (resumedSlots && participantId && appliedFor !== participantId) {
-    setSelected(new Set(resumedSlots))
-    setAppliedFor(participantId)
-  }
+export function ParticipationPanel({
+  plannerId,
+  grid,
+  closed,
+  me,
+  initialSlots,
+  isLoggedIn,
+  profileName,
+}: Props) {
+  const router = useRouter()
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(initialSlots))
 
   const save = useCallback(
     async (value: Set<string>) => {
-      if (!participantId) return false
-      const result = await saveAvailability({
-        plannerId,
-        participantId,
-        slots: [...value],
-      })
+      const result = await saveAvailability({ plannerId, slots: [...value] })
       if (!result.ok) {
-        if (result.expired) invalidate()
+        // 세션이 끊겼으면 화면을 다시 그려 로그인 안내로 돌아가게 한다.
+        if (result.needsAuth) router.refresh()
         toast.error(result.error)
         return false
       }
       return true
     },
-    [invalidate, participantId, plannerId]
+    [plannerId, router]
   )
 
   const { state: saveState, retry } = useAutosave({
     value: selected,
     save,
-    enabled: phase === 'joined' && !closed,
+    enabled: me !== null && !closed,
   })
 
-  if (phase === 'checking') {
+  // 아직 참여하지 않은 상태 — 시간표는 볼 수 있게 두고 쓰기만 막는다.
+  if (!me) {
     return (
-      <div className="flex flex-1 items-center justify-center py-20 text-muted-foreground">
-        <LoaderCircle className="size-5 animate-spin" />
-      </div>
-    )
-  }
-
-  if (phase === 'anonymous') {
-    return (
-      <div className="px-5 py-8">
-        {closed && (
+      <div className="px-5 py-6">
+        {closed ? (
           <p className="mx-auto mb-4 flex max-w-sm items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
             <Lock className="size-4 shrink-0" />
             마감된 일정이라 새로 참여할 수 없어요.
           </p>
+        ) : isLoggedIn ? (
+          <JoinForm plannerId={plannerId} defaultName={profileName} />
+        ) : (
+          <div className="mx-auto w-full max-w-sm rounded-2xl border bg-card p-5 text-center shadow-sm">
+            <h2 className="text-lg font-semibold tracking-tight">로그인하고 참여하기</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              로그인하면 기기를 바꿔도 내가 고른 시간을 그대로 이어서 고칠 수 있어요.
+            </p>
+            <Button asChild size="lg" className="mt-4 h-12 w-full">
+              <Link href={`/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}`)}`}>
+                <LogIn />
+                로그인
+              </Link>
+            </Button>
+          </div>
         )}
-        {!closed && <NameGate plannerId={plannerId} onJoined={join} />}
 
         <div className="mt-5 text-center">
           <Button asChild variant="ghost">
@@ -121,7 +128,7 @@ export function ParticipationPanel({ plannerId, grid, closed }: Props) {
           </Button>
         </div>
 
-        {/* 이름을 넣지 않아도 어떤 날짜·시간을 조율하는지는 볼 수 있어야 한다. */}
+        {/* 참여하지 않아도 어떤 날짜·시간을 조율하는지는 볼 수 있어야 한다. */}
         <div className="mt-6">
           <p className="mb-2 text-xs text-muted-foreground">조율 중인 시간표</p>
           <SelectableGrid
@@ -140,7 +147,7 @@ export function ParticipationPanel({ plannerId, grid, closed }: Props) {
     <div className="flex flex-1 flex-col px-4 pb-4">
       <div className="flex h-11 items-center justify-between gap-3">
         <p className="min-w-0 truncate text-sm">
-          <span className="font-medium">{name}</span>
+          <span className="font-medium">{me.name}</span>
           <span className="text-muted-foreground"> 님으로 참여 중</span>
         </p>
         <SaveIndicator state={saveState} onRetry={retry} />

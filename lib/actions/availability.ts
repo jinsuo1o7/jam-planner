@@ -1,26 +1,25 @@
 'use server'
 
 import { prisma } from '@/lib/db'
-import { requireOpenPlanner, requireParticipant } from '@/lib/participant'
-import { MAX_TOTAL_SLOTS, buildGridIndex, toGridSpecDTO, toGridSpec } from '@/lib/slots'
+import { requireOpenPlanner, requireParticipation } from '@/lib/participant'
+import { MAX_TOTAL_SLOTS, buildGridIndex, toGridSpec, toGridSpecDTO } from '@/lib/slots'
 
 export type SaveAvailabilityResult =
   | { ok: true; count: number }
-  | { ok: false; error: string; expired?: boolean }
+  | { ok: false; error: string; needsAuth?: boolean }
 
 /**
- * 참여자의 선택을 저장한다. 클라이언트가 보낸 목록이 곧 최종 상태이며,
+ * 로그인한 사용자의 선택을 저장한다. 클라이언트가 보낸 목록이 곧 최종 상태이며,
  * 서버는 그 상태에 맞춰 없는 행을 추가하고 빠진 행을 지운다.
  *
- * 선택 해제를 false 로 저장하지 않고 행 삭제로 표현하기 때문에
- * "가능하다고 한 것"만 테이블에 남는다.
+ * 어떤 참여자의 것인지는 클라이언트가 정하지 않는다 — 세션에서 유도한다.
+ * 그래서 남의 응답을 덮어쓰는 요청 자체를 만들 수 없다.
  */
 export async function saveAvailability(input: {
   plannerId: string
-  participantId: string
   slots: string[]
 }): Promise<SaveAvailabilityResult> {
-  const { plannerId, participantId, slots } = input
+  const { plannerId, slots } = input
 
   if (!Array.isArray(slots)) return { ok: false, error: '잘못된 요청이에요' }
   if (slots.length > MAX_TOTAL_SLOTS) {
@@ -30,8 +29,9 @@ export async function saveAvailability(input: {
   const open = await requireOpenPlanner(plannerId)
   if (!open.ok) return { ok: false, error: open.error }
 
-  const guard = await requireParticipant(plannerId, participantId)
-  if (!guard.ok) return { ok: false, error: guard.error, expired: true }
+  const guard = await requireParticipation(plannerId)
+  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  const participantId = guard.value.participation.participantId
 
   const planner = await prisma.planner.findUnique({
     where: { id: plannerId },
@@ -54,10 +54,10 @@ export async function saveAvailability(input: {
     where: { plannerId, participantId },
     select: { slotStart: true },
   })
-  const existingKeys = new Set(existing.map((r) => r.slotStart.toISOString()))
+  const existingKeys = new Set(existing.map((row) => row.slotStart.toISOString()))
 
-  const toInsert = [...nextKeys].filter((k) => !existingKeys.has(k))
-  const toDelete = [...existingKeys].filter((k) => !nextKeys.has(k))
+  const toInsert = [...nextKeys].filter((key) => !existingKeys.has(key))
+  const toDelete = [...existingKeys].filter((key) => !nextKeys.has(key))
 
   const operations = []
   if (toDelete.length > 0) {

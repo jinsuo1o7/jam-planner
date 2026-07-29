@@ -40,9 +40,25 @@ const songs: { title: string; artist: string; memo?: string; by: string; votedBy
 // 기존 데모 데이터를 지우고 다시 만든다 (cascade 로 하위 전부 정리됨).
 await prisma.planner.deleteMany({ where: { id: DEMO_ID } })
 
+/* 로그인이 필수이므로 데모 참여자에게도 계정이 있어야 한다.
+   실제 소셜 로그인 없이 만드는 계정이라 이메일에 demo 표시를 남긴다. */
+const demoUsers = new Map<string, string>()
+for (const name of Object.keys(availabilityByName)) {
+  const email = `${name}@demo.jam-planner.local`
+  const user = await prisma.user.upsert({
+    where: { email },
+    create: { email, name },
+    update: { name },
+    select: { id: true },
+  })
+  demoUsers.set(name, user.id)
+}
+
 const planner = await prisma.planner.create({
   data: {
     id: DEMO_ID,
+    // 첫 번째 사람을 만든 사람으로 둔다
+    ownerId: demoUsers.get(Object.keys(availabilityByName)[0]),
     title: '8월 정기 합주',
     description: '홍대 사운드홀 예약 예정. 가능한 시간 표시해 주세요!',
     startDate: spec.startDate,
@@ -57,7 +73,7 @@ const planner = await prisma.planner.create({
 const participants = new Map<string, string>()
 for (const name of Object.keys(availabilityByName)) {
   const p = await prisma.participant.create({
-    data: { plannerId: planner.id, name, nameKey: name.trim().toLowerCase() },
+    data: { plannerId: planner.id, userId: demoUsers.get(name), name },
   })
   participants.set(name, p.id)
 
