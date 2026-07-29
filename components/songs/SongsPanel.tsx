@@ -1,69 +1,69 @@
-'use client'
+'use client';
 
-import { useState, useTransition } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Heart, LoaderCircle, Lock, LogIn, Music4, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Heart, LoaderCircle, Lock, LogIn, Music4, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { addSong, deleteSong, fetchSongs, toggleSongVote } from '@/lib/actions/song'
-import type { SongItem } from '@/lib/queries/song'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { addSong, deleteSong, fetchSongs, toggleSongVote } from '@/lib/actions/song';
+import type { SongItem } from '@/lib/queries/song';
+import { cn } from '@/lib/utils';
 
 type Props = {
-  plannerId: string
-  closed: boolean
-  initialSongs: SongItem[]
+  plannerId: string;
+  closed: boolean;
+  initialSongs: SongItem[];
   /** 참여 중인 사람만 제안·투표할 수 있다 */
-  canWrite: boolean
-  isLoggedIn: boolean
-}
+  canWrite: boolean;
+  isLoggedIn: boolean;
+};
 
-type ActionError = { error: string; needsAuth?: boolean }
+type ActionError = { error: string; needsAuth?: boolean };
 
 function isActionError(value: unknown): value is ActionError {
-  return typeof value === 'object' && value !== null && 'error' in value
+  return typeof value === 'object' && value !== null && 'error' in value;
 }
 
 export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLoggedIn }: Props) {
-  const router = useRouter()
-  const queryClient = useQueryClient()
-  const queryKey = ['songs', plannerId, canWrite]
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const queryKey = ['songs', plannerId, canWrite];
 
   const { data: songs = initialSongs } = useQuery({
     queryKey,
     queryFn: () => fetchSongs(plannerId),
     initialData: initialSongs,
     refetchInterval: 20_000,
-  })
+  });
 
-  const [title, setTitle] = useState('')
-  const [artist, setArtist] = useState('')
-  const [isAdding, startAdding] = useTransition()
+  const [title, setTitle] = useState('');
+  const [artist, setArtist] = useState('');
+  const [isAdding, startAdding] = useTransition();
 
   function handleError(error: unknown, fallback: string) {
     if (isActionError(error)) {
-      if (error.needsAuth) router.refresh()
-      toast.error(error.error)
-      return
+      if (error.needsAuth) router.refresh();
+      toast.error(error.error);
+      return;
     }
-    toast.error(fallback)
+    toast.error(fallback);
   }
 
   const vote = useMutation({
     mutationFn: async (songId: string) => {
-      const result = await toggleSongVote({ plannerId, songId })
-      if (!result.ok) throw result
-      return songId
+      const result = await toggleSongVote({ plannerId, songId });
+      if (!result.ok) throw result;
+      return songId;
     },
     // 좋아요는 즉시 반응해야 한다 — 서버 응답을 기다리지 않고 먼저 반영한다.
     onMutate: async (songId) => {
-      await queryClient.cancelQueries({ queryKey })
-      const previous = queryClient.getQueryData<SongItem[]>(queryKey)
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<SongItem[]>(queryKey);
       queryClient.setQueryData<SongItem[]>(queryKey, (current) =>
         (current ?? []).map((song) =>
           song.id === songId
@@ -72,43 +72,43 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
                 votedByMe: !song.votedByMe,
                 voteCount: song.voteCount + (song.votedByMe ? -1 : 1),
               }
-            : song
-        )
-      )
-      return { previous }
+            : song,
+        ),
+      );
+      return { previous };
     },
     onError: (error, _songId, context) => {
-      queryClient.setQueryData(queryKey, context?.previous)
-      handleError(error, '투표하지 못했어요')
+      queryClient.setQueryData(queryKey, context?.previous);
+      handleError(error, '투표하지 못했어요');
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
-  })
+  });
 
   const remove = useMutation({
     mutationFn: async (songId: string) => {
-      const result = await deleteSong({ plannerId, songId })
-      if (!result.ok) throw result
+      const result = await deleteSong({ plannerId, songId });
+      if (!result.ok) throw result;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
     onError: (error) => handleError(error, '곡을 지우지 못했어요'),
-  })
+  });
 
   function submit(event: React.FormEvent) {
-    event.preventDefault()
+    event.preventDefault();
 
     startAdding(async () => {
-      const result = await addSong({ plannerId, title, artist, memo: '' })
+      const result = await addSong({ plannerId, title, artist, memo: '' });
       if (!result.ok) {
-        handleError(result, '곡을 추가하지 못했어요')
-        return
+        handleError(result, '곡을 추가하지 못했어요');
+        return;
       }
-      setTitle('')
-      setArtist('')
-      await queryClient.invalidateQueries({ queryKey })
-    })
+      setTitle('');
+      setArtist('');
+      await queryClient.invalidateQueries({ queryKey });
+    });
   }
 
-  const maxVotes = songs.reduce((max, song) => Math.max(max, song.voteCount), 0)
+  const maxVotes = songs.reduce((max, song) => Math.max(max, song.voteCount), 0);
 
   return (
     <div className="flex flex-1 flex-col gap-5 px-4 pt-4 pb-8">
@@ -147,11 +147,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
               autoComplete="off"
             />
           </div>
-          <Button
-            type="submit"
-            className="mt-3 h-11 w-full"
-            disabled={isAdding || title.trim() === ''}
-          >
+          <Button type="submit" className="mt-3 h-11 w-full" disabled={isAdding || title.trim() === ''}>
             {isAdding ? <LoaderCircle className="animate-spin" /> : <Plus />}
             추가
           </Button>
@@ -167,10 +163,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
       ) : (
         <ul className="space-y-2.5">
           {songs.map((song) => (
-            <li
-              key={song.id}
-              className="flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-sm"
-            >
+            <li key={song.id} className="flex items-center gap-3 rounded-2xl border bg-card p-3.5 shadow-sm">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
                   {song.title}
@@ -181,7 +174,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
                   )}
                 </p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {song.artist ?? '아티스트 미정'}
+                  {/* {song.artist ?? '아티스트 미정'} */}
                   {song.proposer && (
                     <>
                       <span className="mx-1.5 text-border">·</span>
@@ -209,24 +202,18 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
                 onClick={() => {
                   // 막기만 하지 않고 무엇을 해야 하는지 알려준다.
                   if (!canWrite) {
-                    toast.info(
-                      isLoggedIn
-                        ? '이 일정에 참여하면 투표할 수 있어요'
-                        : '로그인하면 투표할 수 있어요'
-                    )
-                    return
+                    toast.info(isLoggedIn ? '이 일정에 참여하면 투표할 수 있어요' : '로그인하면 투표할 수 있어요');
+                    return;
                   }
-                  vote.mutate(song.id)
+                  vote.mutate(song.id);
                 }}
                 disabled={closed}
                 aria-pressed={song.votedByMe}
                 aria-label={`${song.title} 좋아요 ${song.voteCount}개`}
                 className={cn(
                   'flex h-11 min-w-14 shrink-0 items-center justify-center gap-1.5 rounded-xl border text-sm font-medium transition-colors',
-                  song.votedByMe
-                    ? 'border-primary/30 bg-accent text-primary'
-                    : 'text-muted-foreground hover:bg-accent',
-                  closed && 'cursor-not-allowed opacity-60'
+                  song.votedByMe ? 'border-primary/30 bg-accent text-primary' : 'text-muted-foreground hover:bg-accent',
+                  closed && 'cursor-not-allowed opacity-60',
                 )}
               >
                 <Heart className={cn('size-4', song.votedByMe && 'fill-current')} />
@@ -260,5 +247,5 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
         </div>
       )}
     </div>
-  )
+  );
 }

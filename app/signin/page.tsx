@@ -17,7 +17,7 @@ type Props = { searchParams: Promise<{ callbackUrl?: string | string[]; error?: 
 /** 열린 리다이렉트를 막는다 — 우리 사이트 안의 경로만 허용한다. */
 function safeCallbackUrl(raw: string | string[] | undefined): string {
   const value = Array.isArray(raw) ? raw[0] : raw
-  if (!value) return '/'
+  if (!value) return '/rooms'
   if (!value.startsWith('/') || value.startsWith('//')) return '/'
   return value
 }

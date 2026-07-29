@@ -234,7 +234,7 @@ export function ParticipationPanel({
             <Info className="size-3.5 shrink-0" />
             {paintMode
               ? '드래그하면 여러 칸을 한 번에 칠해요. 시간표를 움직이려면 "이동".'
-              : '시간표를 스크롤할 수 있어요. 탭하면 한 칸씩 바뀝니다.'}
+              : '끌어서 시간표를 움직여요. 탭하면 한 칸씩 바뀝니다.'}
           </p>
         </>
       )}

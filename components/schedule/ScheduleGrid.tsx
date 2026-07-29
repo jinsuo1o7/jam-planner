@@ -82,9 +82,13 @@ export function ScheduleGrid({
   return (
     <div
       ref={containerRef}
+      // 드래그 이동(panning)이 스크롤시킬 대상을 찾는 표식
+      data-schedule-scroll=""
+      /* scroll-snap 을 쓰지 않는다. 날짜 단위로 붙는 느낌은 있었지만, 끌어서
+         이동할 때 스냅이 scrollLeft 를 가장 가까운 지점으로 되돌려 가로 이동이
+         아예 먹히지 않았다. 얻는 것보다 잃는 게 크다. */
       className={cn(
         'relative overflow-auto overscroll-contain rounded-2xl border bg-card',
-        'snap-x snap-proximity',
         className
       )}
     >
@@ -110,7 +114,7 @@ export function ScheduleGrid({
             <div
               key={day.dayIndex}
               role="columnheader"
-              className="sticky top-0 z-20 snap-start border-b bg-card px-1 py-2 text-center"
+              className="sticky top-0 z-20 border-b bg-card px-1 py-2 text-center"
             >
               <div className="text-xs text-muted-foreground">
                 {weekdayFormatter.format(day.date)}

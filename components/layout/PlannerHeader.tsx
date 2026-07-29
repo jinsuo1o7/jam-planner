@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronLeft, Lock, Settings2, Share2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Lock, Settings2, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -47,7 +47,19 @@ export function PlannerHeader({
           </Button>
 
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold">{title}</h1>
+            {/* 제목 자체를 관리 화면 진입점으로 쓴다. 톱니 아이콘만 두면
+                "이름 수정"이나 "삭제"를 찾는 사람이 그 안에 있다는 걸 알기 어렵다. */}
+            {canManage ? (
+              <Link
+                href={`${base}/manage`}
+                className="flex items-center gap-1 text-base font-semibold"
+              >
+                <span className="truncate">{title}</span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </Link>
+            ) : (
+              <h1 className="truncate text-base font-semibold">{title}</h1>
+            )}
             <p className="tabular truncate text-xs text-muted-foreground">
               {participantCount > 0 ? `${participantCount}명 참여` : '아직 참여자가 없어요'}
               {closed && (

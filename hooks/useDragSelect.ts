@@ -68,6 +68,8 @@ export function useDragSelect({
   const frameRef = useRef<number | null>(null)
   const pointerIdRef = useRef<number | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
+  /** 이동 모드에서 마우스로 끌어 스크롤할 때의 시작 상태 */
+  const panRef = useRef<{ el: HTMLElement; left: number; top: number } | null>(null)
   /** 'day:row' → 칸 엘리먼트. 제스처 시작 때 한 번만 만든다. */
   const cellMapRef = useRef<Map<string, HTMLElement>>(new Map())
   /** 지금 미리보기 표시가 걸려 있는 칸들 */
@@ -130,6 +132,7 @@ export function useDragSelect({
     movedRef.current = false
     anchorRef.current = null
     pointerIdRef.current = null
+    panRef.current = null
     setIsPainting(false)
   }, [clearPreview])
 
@@ -152,7 +155,20 @@ export function useDragSelect({
         // 캡처를 못 잡아도 pointerup 으로 마무리된다
       }
 
-      if (!paintMode) return
+      if (!paintMode) {
+        /* 이동 모드에서 마우스로 끌면 스크롤한다.
+           터치는 브라우저가 알아서 스크롤하므로 건드리지 않는다 — 여기서 또
+           움직이면 두 번 스크롤된다. 반면 마우스 드래그는 브라우저가 스크롤로
+           해석하지 않기 때문에(휠만 스크롤한다) 직접 옮겨줘야 한다. */
+        if (event.pointerType !== 'touch') {
+          const scroller = event.currentTarget.closest<HTMLElement>('[data-schedule-scroll]')
+          if (scroller) {
+            panRef.current = { el: scroller, left: scroller.scrollLeft, top: scroller.scrollTop }
+            event.preventDefault()
+          }
+        }
+        return
+      }
 
       // 칠하기 모드: 지체 없이 시작한다. 앵커가 비어 있으면 칠하고, 차 있으면 지운다.
       setIsPainting(true)
@@ -174,7 +190,15 @@ export function useDragSelect({
       const dy = event.clientY - startPointRef.current.y
       if (Math.hypot(dx, dy) > TAP_SLOP_PX) movedRef.current = true
 
-      if (!paintMode) return
+      if (!paintMode) {
+        // 이동 모드(마우스): 시작 지점 기준으로 스크롤 위치를 옮긴다
+        const pan = panRef.current
+        if (pan) {
+          pan.el.scrollLeft = pan.left - dx
+          pan.el.scrollTop = pan.top - dy
+        }
+        return
+      }
 
       // 프레임당 한 번만 갱신한다
       if (frameRef.current !== null) return
@@ -238,8 +262,14 @@ export function useDragSelect({
       onPointerUp,
       onPointerCancel,
       /* 칠하기 모드에서는 제스처가 시작되기 전부터 스크롤을 막아 두어야 한다.
-         도중에 바꾸면 브라우저가 이미 스크롤로 판단해 버린다. */
-      style: paintMode && !disabled ? { touchAction: 'none' as const } : undefined,
+         도중에 바꾸면 브라우저가 이미 스크롤로 판단해 버린다.
+         이동 모드에서는 마우스로 끌 수 있다는 것을 커서로 알린다. */
+      style:
+        paintMode && !disabled
+          ? { touchAction: 'none' as const }
+          : !disabled
+            ? { cursor: 'grab' as const }
+            : undefined,
     } satisfies React.HTMLAttributes<HTMLDivElement>,
   }
 }
