@@ -96,8 +96,11 @@ export function ScheduleGrid({
         aria-rowcount={rows.length}
         aria-colcount={days.length}
         className={cn('grid w-max min-w-full', gridProps?.className)}
+        /* gridProps 의 style 을 반드시 병합한다. 예전에는 이 style 이 spread 뒤에
+           와서 호출한 쪽이 넘긴 touch-action 을 조용히 덮어썼다. */
         style={{
           gridTemplateColumns: `${AXIS_WIDTH} repeat(${days.length}, minmax(${CELL_MIN_WIDTH}, 1fr))`,
+          ...gridProps?.style,
         }}
       >
         <div role="row" className="contents">

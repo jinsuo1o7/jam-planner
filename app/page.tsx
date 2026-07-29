@@ -100,6 +100,7 @@ export default function Home() {
           합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한 시간을 칠하고, 겹치는 시간이 바로
           보입니다.
         </p>
+        <MyPlanners />
 
         <Button asChild size="lg" className="mt-7 h-13 w-full text-base">
           <Link href="/planner/new">
@@ -108,8 +109,6 @@ export default function Home() {
           </Link>
         </Button>
       </div>
-
-      <MyPlanners />
 
       <div className="animate-in fade-in slide-in-from-bottom-3 mt-9 duration-700">
         <HeroGrid />

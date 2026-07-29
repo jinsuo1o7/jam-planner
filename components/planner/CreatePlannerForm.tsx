@@ -75,7 +75,10 @@ type FieldProps = {
 
 function Field({ label, htmlFor, error, hint, children }: FieldProps) {
   return (
-    <div className="space-y-2">
+    /* min-w-0 이 없으면 그리드 아이템이 기본값 min-width:auto 때문에 줄어들지
+       못한다. input[type=date] 는 날짜 포맷과 달력 아이콘만큼의 min-content 폭을
+       가져서, 좁은 화면에서 칸을 넘치고 페이지가 가로로 넓어진다. */
+    <div className="min-w-0 space-y-2">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? (
@@ -229,13 +232,21 @@ export function CreatePlannerForm() {
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="시작 날짜" htmlFor="startDate" error={errors.startDate?.message}>
-              <Input id="startDate" type="date" min={today} {...register('startDate')} />
+              <Input
+                id="startDate"
+                type="date"
+                min={today}
+                // 기본 h-8(32px)은 터치 목표 44px 기준에 미달한다
+                className="h-11 px-2"
+                {...register('startDate')}
+              />
             </Field>
             <Field label="종료 날짜" htmlFor="endDate" error={errors.endDate?.message}>
               <Input
                 id="endDate"
                 type="date"
                 min={DATE_ONLY.test(startDate) ? startDate : today}
+                className="h-11 px-2"
                 {...register('endDate')}
               />
             </Field>

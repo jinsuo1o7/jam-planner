@@ -17,6 +17,8 @@ type Props = {
   selected: Set<string>
   onChange: (next: Set<string>) => void
   disabled?: boolean
+  /** true 면 드래그가 칠하기, false 면 네이티브 스크롤 */
+  paintMode?: boolean
   className?: string
 }
 
@@ -28,7 +30,14 @@ const labelFormatter = new Intl.DateTimeFormat('ko-KR', {
 })
 
 /** 가능한 시간을 드래그·탭·키보드로 고르는 시간표. */
-export function SelectableGrid({ spec, selected, onChange, disabled = false, className }: Props) {
+export function SelectableGrid({
+  spec,
+  selected,
+  onChange,
+  disabled = false,
+  paintMode = true,
+  className,
+}: Props) {
   const { matrix, dayLabels, rowLabels, dayCount, rowCount } = useMemo(() => {
     const gridSpec = toGridSpec(spec)
     const days = buildDayColumns(gridSpec)
@@ -54,6 +63,7 @@ export function SelectableGrid({ spec, selected, onChange, disabled = false, cla
     selectedRef,
     keyAt,
     onCommit: onChange,
+    paintMode,
     disabled,
   })
 

@@ -10,10 +10,16 @@ import { joinPlanner } from '@/lib/actions/participant'
 
 type Props = {
   plannerId: string
-  /** 소셜 프로필에서 가져온 기본 이름 */
+  /** 소셜 프로필에서 가져온 기본 이름, 또는 지금 쓰고 있는 이름 */
   defaultName: string
   /** 이미 참여 중이면 이름 바꾸기로 동작한다 */
   isEditing?: boolean
+  /**
+   * 저장/취소 후 호출된다 (수정 모드에서 폼을 닫는 데 쓴다).
+   * 저장한 경우 서버가 확정한 이름을 함께 넘긴다 — RSC 갱신이 도착하기 전에
+   * 화면을 먼저 맞춰 두는 데 쓴다.
+   */
+  onDone?: (savedName?: string) => void
 }
 
 /**
@@ -22,7 +28,7 @@ type Props = {
  * 신원은 로그인 세션이 정하므로 이름은 순수하게 표시용이다. 이름이 겹쳐도
  * 상관없고, 일정마다 다르게 쓸 수 있다 (예: "지수(기타)").
  */
-export function JoinForm({ plannerId, defaultName, isEditing = false }: Props) {
+export function JoinForm({ plannerId, defaultName, isEditing = false, onDone }: Props) {
   const router = useRouter()
   const [name, setName] = useState(defaultName)
   const [error, setError] = useState<string | null>(null)
@@ -34,8 +40,13 @@ export function JoinForm({ plannerId, defaultName, isEditing = false }: Props) {
 
     startTransition(async () => {
       const result = await joinPlanner({ plannerId, name })
-      if (result.ok) router.refresh()
-      else setError(result.error)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      // 서버가 신원을 알기 때문에 새로 그리면 바뀐 이름이 반영된다.
+      router.refresh()
+      onDone?.(result.name)
     })
   }
 
@@ -71,15 +82,29 @@ export function JoinForm({ plannerId, defaultName, isEditing = false }: Props) {
         )}
       </div>
 
-      <Button
-        type="submit"
-        size="lg"
-        className="mt-5 h-12 w-full"
-        disabled={isPending || name.trim() === ''}
-      >
-        {isPending && <LoaderCircle className="animate-spin" />}
-        {isEditing ? '저장' : '참여 시작'}
-      </Button>
+      <div className="mt-5 flex gap-2">
+        {isEditing && (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-12 flex-1"
+            disabled={isPending}
+            onClick={() => onDone?.()}
+          >
+            취소
+          </Button>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          className="h-12 flex-1"
+          disabled={isPending || name.trim() === ''}
+        >
+          {isPending && <LoaderCircle className="animate-spin" />}
+          {isEditing ? '저장' : '참여 시작'}
+        </Button>
+      </div>
     </form>
   )
 }
