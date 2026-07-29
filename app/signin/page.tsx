@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { KeyRound, TriangleAlert } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { enabledProviders, signIn } from '@/auth'
+import { authReadiness, enabledProviders, signIn } from '@/auth'
 import { getSessionUser } from '@/lib/auth'
 
 export const metadata: Metadata = {
@@ -51,7 +51,24 @@ export default async function SignInPage({ searchParams }: Props) {
         </p>
       )}
 
-      {enabledProviders.length > 0 ? (
+      {!authReadiness.hasSecret ? (
+        /* secret 이 없으면 버튼을 눌러도 MissingSecret 으로 죽는다.
+           눌러서 500 을 만나는 대신 원인을 바로 보여준다. */
+        <div className="mt-7 rounded-2xl border border-destructive/30 p-4">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+            <TriangleAlert className="size-4" />
+            서버 설정이 완료되지 않았어요
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <code className="rounded bg-muted px-1 py-0.5 text-xs">AUTH_SECRET</code> 이
+            설정되지 않았습니다. 배포 환경이라면 환경 변수를 추가한 뒤{' '}
+            <span className="font-medium text-foreground">재배포</span>해야 반영됩니다.
+            로컬이라면 <code className="rounded bg-muted px-1 py-0.5 text-xs">npx auth secret</code>{' '}
+            으로 생성해 <code className="rounded bg-muted px-1 py-0.5 text-xs">.env</code> 에
+            넣어 주세요.
+          </p>
+        </div>
+      ) : enabledProviders.length > 0 ? (
         <div className="mt-7 grid gap-2.5">
           {enabledProviders.map((provider) => (
             <form

@@ -42,6 +42,19 @@ if (process.env.AUTH_KAKAO_ID && process.env.AUTH_KAKAO_SECRET) {
 /** 로그인 화면이 어떤 버튼을 그릴지 정하는 데 쓴다. */
 export const enabledProviders: readonly ProviderInfo[] = configured
 
+/**
+ * 로그인이 실제로 동작할 수 있는 상태인지.
+ *
+ * `AUTH_SECRET` 이 없으면 Auth.js 는 CSRF 토큰조차 만들지 못하고 모든
+ * 엔드포인트가 `MissingSecret` 으로 죽는다. 그런데 프로바이더 키만 보고 버튼을
+ * 그리면 화면은 정상처럼 보이고 누를 때만 500 이 난다 — 원인을 찾기 어렵다.
+ * 그래서 secret 유무까지 확인해서 버튼 대신 이유를 보여준다.
+ */
+export const authReadiness = {
+  hasSecret: Boolean(process.env.AUTH_SECRET),
+  hasProvider: configured.length > 0,
+} as const
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   session: { strategy: 'database' },
