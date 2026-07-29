@@ -1,6 +1,5 @@
 import NextAuth, { type NextAuthConfig } from 'next-auth'
 import { PrismaAdapter } from '@auth/prisma-adapter'
-import Google from 'next-auth/providers/google'
 import Kakao from 'next-auth/providers/kakao'
 import { prisma } from '@/lib/db'
 
@@ -15,7 +14,7 @@ import { prisma } from '@/lib/db'
  * 내 선택을 SSR 로 복원할 수 있고, 세션 즉시 폐기도 가능하다.
  */
 
-export type ProviderId = 'kakao' | 'google'
+export type ProviderId = 'kakao'
 
 type ProviderInfo = { id: ProviderId; label: string }
 
@@ -26,10 +25,19 @@ if (process.env.AUTH_KAKAO_ID && process.env.AUTH_KAKAO_SECRET) {
   providers.push(Kakao)
   configured.push({ id: 'kakao', label: '카카오' })
 }
-if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
-  providers.push(Google)
-  configured.push({ id: 'google', label: 'Google' })
-}
+
+/* Google 로그인은 잠시 끄기로 했다. 다시 켤 때는
+ *   1) `import Google from 'next-auth/providers/google'`
+ *   2) 아래 블록의 주석 해제
+ *   3) ProviderId 에 'google' 추가
+ *   4) .env 에 AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET
+ * 이 네 곳만 되돌리면 된다.
+ *
+ * if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
+ *   providers.push(Google)
+ *   configured.push({ id: 'google', label: 'Google' })
+ * }
+ */
 
 /** 로그인 화면이 어떤 버튼을 그릴지 정하는 데 쓴다. */
 export const enabledProviders: readonly ProviderInfo[] = configured
