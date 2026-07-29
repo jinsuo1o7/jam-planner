@@ -6,7 +6,7 @@ import { MAX_TOTAL_SLOTS, buildGridIndex, toGridSpec, toGridSpecDTO } from '@/li
 
 export type SaveAvailabilityResult =
   | { ok: true; count: number }
-  | { ok: false; error: string; needsAuth?: boolean }
+  | { ok: false; error: string; needsJoin?: boolean }
 
 /**
  * 로그인한 사용자의 선택을 저장한다. 클라이언트가 보낸 목록이 곧 최종 상태이며,
@@ -30,7 +30,7 @@ export async function saveAvailability(input: {
   if (!open.ok) return { ok: false, error: open.error }
 
   const guard = await requireParticipation(plannerId)
-  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  if (!guard.ok) return { ok: false, error: guard.error, needsJoin: true }
   const participantId = guard.value.participation.participantId
 
   const planner = await prisma.planner.findUnique({
@@ -44,7 +44,7 @@ export async function saveAvailability(input: {
       timezone: true,
     },
   })
-  if (!planner) return { ok: false, error: '일정을 찾을 수 없어요' }
+  if (!planner) return { ok: false, error: '방을 찾을 수 없어요' }
 
   // 그리드 밖의 시각은 조용히 버린다. 클라이언트를 신뢰하지 않는다.
   const validKeys = buildGridIndex(toGridSpec(toGridSpecDTO(planner)))

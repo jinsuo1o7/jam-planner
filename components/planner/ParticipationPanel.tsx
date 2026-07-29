@@ -10,7 +10,6 @@ import {
   Info,
   LoaderCircle,
   Lock,
-  LogIn,
   Move,
   Paintbrush,
   Pencil,
@@ -29,12 +28,10 @@ type Props = {
   plannerId: string
   grid: GridSpecDTO
   closed: boolean
-  /** 이 일정에서의 나. 아직 참여하지 않았으면 null */
+  /** 이 방에서의 나. 아직 참여하지 않았으면 null */
   me: { participantId: string; name: string } | null
   /** 서버에서 복원한 내 선택 (로그인 덕분에 첫 렌더부터 채워진다) */
   initialSlots: string[]
-  isLoggedIn: boolean
-  profileName: string
 }
 
 /** 읽기 전용 격자에 넘기는 고정 값 — 매 렌더 새 객체를 만들지 않는다. */
@@ -79,8 +76,6 @@ export function ParticipationPanel({
   closed,
   me,
   initialSlots,
-  isLoggedIn,
-  profileName,
 }: Props) {
   const router = useRouter()
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialSlots))
@@ -94,8 +89,8 @@ export function ParticipationPanel({
     async (value: Set<string>) => {
       const result = await saveAvailability({ plannerId, slots: [...value] })
       if (!result.ok) {
-        // 세션이 끊겼으면 화면을 다시 그려 로그인 안내로 돌아가게 한다.
-        if (result.needsAuth) router.refresh()
+        // 참여 정보가 사라졌으면 화면을 다시 그려 이름 입력으로 돌아가게 한다.
+        if (result.needsJoin) router.refresh()
         toast.error(result.error)
         return false
       }
@@ -117,23 +112,10 @@ export function ParticipationPanel({
         {closed ? (
           <p className="mx-auto mb-4 flex max-w-sm items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
             <Lock className="size-4 shrink-0" />
-            마감된 일정이라 새로 참여할 수 없어요.
+            마감된 방이라 새로 참여할 수 없어요.
           </p>
-        ) : isLoggedIn ? (
-          <JoinForm plannerId={plannerId} defaultName={profileName} />
         ) : (
-          <div className="mx-auto w-full max-w-sm rounded-2xl border bg-card p-5 text-center shadow-sm">
-            <h2 className="text-lg font-semibold tracking-tight">로그인하고 참여하기</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-              로그인하면 기기를 바꿔도 내가 고른 시간을 그대로 이어서 고칠 수 있어요.
-            </p>
-            <Button asChild size="lg" className="mt-4 h-12 w-full">
-              <Link href={`/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}`)}`}>
-                <LogIn />
-                로그인
-              </Link>
-            </Button>
-          </div>
+          <JoinForm plannerId={plannerId} defaultName="" />
         )}
 
         <div className="mt-5 text-center">
@@ -199,7 +181,7 @@ export function ParticipationPanel({
       {closed ? (
         <p className="mb-3 flex items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
           <Lock className="size-4 shrink-0" />
-          마감된 일정이에요. 선택을 바꿀 수 없습니다.
+          마감된 방이에요. 선택을 바꿀 수 없습니다.
         </p>
       ) : (
         <>

@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation'
 import { PlannerHeader } from '@/components/layout/PlannerHeader'
-import { UserMenu } from '@/components/auth/UserMenu'
 import { canManagePlanner } from '@/lib/participant'
 import { getPlannerSummary } from '@/lib/queries/planner'
 
@@ -31,7 +30,6 @@ export default async function BoardLayout({
         participantCount={planner.participantCount}
         closed={planner.closedAt !== null}
         canManage={canManage}
-        userSlot={<UserMenu callbackUrl={`/planner/${planner.id}`} />}
       />
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">{children}</div>
     </div>

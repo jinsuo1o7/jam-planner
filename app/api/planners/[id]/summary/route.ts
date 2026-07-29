@@ -12,7 +12,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
 
   const planner = await getPlannerSummary(id)
   if (!planner) {
-    return Response.json({ error: '일정을 찾을 수 없어요' }, { status: 404 })
+    return Response.json({ error: '방을 찾을 수 없어요' }, { status: 404 })
   }
 
   const data = await getResultData(id, planner.grid)

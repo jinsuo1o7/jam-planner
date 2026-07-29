@@ -3,7 +3,7 @@
 import { nanoid } from 'nanoid'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/db'
-import { getActionUser } from '@/lib/auth'
+import { writeAdminKey } from '@/lib/guest'
 import { parseDateOnly } from '@/lib/slots'
 import { createPlannerSchema, toFieldErrors } from '@/lib/validation/planner'
 
@@ -27,16 +27,12 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
- * 일정을 만들고 공유 화면으로 보낸다.
+ * 방을 만들고 공유 화면으로 보낸다.
  *
  * 성공하면 `redirect` 가 흐름을 끊으므로 반환값이 없다. 실패했을 때만
  * 오류 상태를 돌려주며, 폼은 그 값을 그대로 렌더한다.
  */
 export async function createPlanner(input: unknown): Promise<CreatePlannerState> {
-  // 만든 사람이 곧 관리자다. 로그인 없이는 일정을 만들 수 없다.
-  const session = await getActionUser()
-  if (!session.ok) return { formError: session.error }
-
   const parsed = createPlannerSchema.safeParse(input)
   if (!parsed.success) {
     return { fieldErrors: toFieldErrors(parsed.error) }
@@ -44,7 +40,6 @@ export async function createPlanner(input: unknown): Promise<CreatePlannerState>
 
   const v = parsed.data
   const data = {
-    ownerId: session.user.id,
     title: v.title,
     description: v.description === '' ? null : v.description,
     startDate: parseDateOnly(v.startDate),
@@ -55,13 +50,13 @@ export async function createPlanner(input: unknown): Promise<CreatePlannerState>
     timezone: v.timezone,
   }
 
-  let created: { id: string } | null = null
+  let created: { id: string; adminKey: string } | null = null
 
   for (let attempt = 0; attempt < ID_ATTEMPTS; attempt++) {
     try {
       created = await prisma.planner.create({
         data: { id: nanoid(ID_LENGTH), ...data },
-        select: { id: true },
+        select: { id: true, adminKey: true },
       })
       break
     } catch (error) {
@@ -69,16 +64,18 @@ export async function createPlanner(input: unknown): Promise<CreatePlannerState>
       if (isUniqueViolation(error) && attempt < ID_ATTEMPTS - 1) continue
 
       console.error('createPlanner failed', error)
-      return { formError: '일정을 만들지 못했어요. 잠시 후 다시 시도해 주세요.' }
+      return { formError: '방을 만들지 못했어요. 잠시 후 다시 시도해 주세요.' }
     }
   }
 
   if (!created) {
-    return { formError: '일정을 만들지 못했어요. 잠시 후 다시 시도해 주세요.' }
+    return { formError: '방을 만들지 못했어요. 잠시 후 다시 시도해 주세요.' }
   }
 
-  /* 관리 권한이 계정에 붙었으므로 더 이상 URL 로 키를 넘기지 않는다.
-     예전에는 여기서 adminKey 를 쿼리로 전달해 브라우저에 저장해야 했다. */
+  /* 관리 권한의 근거를 이 브라우저에 심는다. URL 쿼리로 넘기지 않으므로
+     주소를 복사해 공유해도 키가 새어나가지 않는다. */
+  await writeAdminKey(created.id, created.adminKey)
+
   // redirect 는 제어 흐름 예외를 던지므로 try/catch 밖에서 호출해야 한다.
   redirect(`/planner/${created.id}/share`)
 }

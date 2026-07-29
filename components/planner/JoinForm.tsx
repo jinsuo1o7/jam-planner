@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { joinPlanner } from '@/lib/actions/participant'
+import { rememberRoom } from '@/lib/storage'
 
 type Props = {
   plannerId: string
@@ -23,10 +24,10 @@ type Props = {
 }
 
 /**
- * 이 일정에서 쓸 표시 이름을 정하고 참여를 시작한다.
+ * 이 방에서 쓸 표시 이름을 정하고 참여를 시작한다.
  *
  * 신원은 로그인 세션이 정하므로 이름은 순수하게 표시용이다. 이름이 겹쳐도
- * 상관없고, 일정마다 다르게 쓸 수 있다 (예: "지수(기타)").
+ * 상관없고, 방마다 다르게 쓸 수 있다 (예: "지수(기타)").
  */
 export function JoinForm({ plannerId, defaultName, isEditing = false, onDone }: Props) {
   const router = useRouter()
@@ -44,7 +45,9 @@ export function JoinForm({ plannerId, defaultName, isEditing = false, onDone }: 
         setError(result.error)
         return
       }
-      // 서버가 신원을 알기 때문에 새로 그리면 바뀐 이름이 반영된다.
+      // 다시 찾아올 수 있게 이 브라우저의 최근 방 목록에 남긴다.
+      rememberRoom(plannerId)
+      // 서버가 쿠키로 신원을 알기 때문에 새로 그리면 바뀐 이름이 반영된다.
       router.refresh()
       onDone?.(result.name)
     })
@@ -56,7 +59,7 @@ export function JoinForm({ plannerId, defaultName, isEditing = false, onDone }: 
       className="mx-auto w-full max-w-sm rounded-2xl border bg-card p-5 shadow-sm"
     >
       <h2 className="text-lg font-semibold tracking-tight">
-        {isEditing ? '표시 이름 바꾸기' : '이 일정에서 쓸 이름'}
+        {isEditing ? '표시 이름 바꾸기' : '이 방에서 쓸 이름'}
       </h2>
       <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
         결과 화면에서 누가 언제 가능한지 보여줄 때 이 이름을 씁니다. 악기나 별명을 붙여도 좋아요.

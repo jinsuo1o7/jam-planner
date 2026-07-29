@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { LoaderCircle, LogIn, MessagesSquare, SendHorizontal, Trash2 } from 'lucide-react'
+import { LoaderCircle, MessagesSquare, SendHorizontal, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -18,10 +18,9 @@ type Props = {
   initialMessages: MessageItem[]
   /** 참여 중인 사람만 보낼 수 있다 */
   canWrite: boolean
-  isLoggedIn: boolean
 }
 
-type ActionError = { error: string; needsAuth?: boolean }
+type ActionError = { error: string; needsJoin?: boolean }
 const isActionError = (v: unknown): v is ActionError =>
   typeof v === 'object' && v !== null && 'error' in v
 
@@ -39,7 +38,7 @@ const dayFormatter = new Intl.DateTimeFormat('ko-KR', {
 /** 날짜가 바뀌는 지점에 구분선을 넣기 위한 키 */
 const dayKey = (iso: string) => iso.slice(0, 10)
 
-export function RoomPanel({ plannerId, initialMessages, canWrite, isLoggedIn }: Props) {
+export function RoomPanel({ plannerId, initialMessages, canWrite }: Props) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const queryKey = ['messages', plannerId, canWrite]
@@ -66,7 +65,7 @@ export function RoomPanel({ plannerId, initialMessages, canWrite, isLoggedIn }: 
 
   function handleError(error: unknown, fallback: string) {
     if (isActionError(error)) {
-      if (error.needsAuth) router.refresh()
+      if (error.needsJoin) router.refresh()
       toast.error(error.error)
       return
     }
@@ -216,20 +215,11 @@ export function RoomPanel({ plannerId, initialMessages, canWrite, isLoggedIn }: 
       ) : (
         <div className="mt-4 rounded-2xl border border-dashed p-4 text-center">
           <p className="text-sm text-muted-foreground">
-            {isLoggedIn
-              ? '이 일정에 참여하면 대화할 수 있어요.'
-              : '로그인하고 참여하면 대화할 수 있어요.'}
+            이름을 입력하고 참여하면 대화할 수 있어요.
           </p>
           <Button asChild className="mt-3 h-11">
-            <Link
-              href={
-                isLoggedIn
-                  ? `/planner/${plannerId}`
-                  : `/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}/room`)}`
-              }
-            >
-              {isLoggedIn ? '참여하러 가기' : <LogIn />}
-              {isLoggedIn ? '' : '로그인'}
+            <Link href={`/planner/${plannerId}`}>
+              참여하러 가기
             </Link>
           </Button>
         </div>

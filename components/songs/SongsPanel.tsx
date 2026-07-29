@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Heart, LoaderCircle, Lock, LogIn, Music4, Plus, Trash2 } from 'lucide-react';
+import { Heart, LoaderCircle, Lock, Music4, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -20,16 +20,15 @@ type Props = {
   initialSongs: SongItem[];
   /** 참여 중인 사람만 제안·투표할 수 있다 */
   canWrite: boolean;
-  isLoggedIn: boolean;
 };
 
-type ActionError = { error: string; needsAuth?: boolean };
+type ActionError = { error: string; needsJoin?: boolean };
 
 function isActionError(value: unknown): value is ActionError {
   return typeof value === 'object' && value !== null && 'error' in value;
 }
 
-export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLoggedIn }: Props) {
+export function SongsPanel({ plannerId, closed, initialSongs, canWrite }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const queryKey = ['songs', plannerId, canWrite];
@@ -47,7 +46,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
 
   function handleError(error: unknown, fallback: string) {
     if (isActionError(error)) {
-      if (error.needsAuth) router.refresh();
+      if (error.needsJoin) router.refresh();
       toast.error(error.error);
       return;
     }
@@ -116,7 +115,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
       {closed && (
         <p className="flex items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
           <Lock className="size-4 shrink-0" />
-          마감된 일정이에요. 목록은 계속 볼 수 있습니다.
+          마감된 방이에요. 목록은 계속 볼 수 있습니다.
         </p>
       )}
 
@@ -202,7 +201,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
                 onClick={() => {
                   // 막기만 하지 않고 무엇을 해야 하는지 알려준다.
                   if (!canWrite) {
-                    toast.info(isLoggedIn ? '이 일정에 참여하면 투표할 수 있어요' : '로그인하면 투표할 수 있어요');
+                    toast.info('이름을 입력하고 참여하면 투표할 수 있어요');
                     return;
                   }
                   vote.mutate(song.id);
@@ -228,20 +227,11 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite, isLogged
       {!canWrite && !closed && (
         <div className="rounded-2xl border border-dashed p-4 text-center">
           <p className="text-sm text-muted-foreground">
-            {isLoggedIn
-              ? '이 일정에 참여하면 곡을 제안하고 투표할 수 있어요.'
-              : '로그인하고 참여하면 곡을 제안하고 투표할 수 있어요.'}
+            이름을 입력하고 참여하면 곡을 제안하고 투표할 수 있어요.
           </p>
           <Button asChild className="mt-3 h-11">
-            <Link
-              href={
-                isLoggedIn
-                  ? `/planner/${plannerId}`
-                  : `/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}/songs`)}`
-              }
-            >
-              {isLoggedIn ? '참여하러 가기' : <LogIn />}
-              {isLoggedIn ? '' : '로그인'}
+            <Link href={`/planner/${plannerId}`}>
+              참여하러 가기
             </Link>
           </Button>
         </div>

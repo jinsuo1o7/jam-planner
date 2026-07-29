@@ -1,36 +1,29 @@
 'use server'
 
 import { prisma } from '@/lib/db'
-import { getSessionUser } from '@/lib/auth'
-import { requireParticipation } from '@/lib/participant'
+import { getMyParticipation, requireParticipation } from '@/lib/participant'
 import { listMessages, type MessageItem } from '@/lib/queries/message'
 import { sendMessageSchema } from '@/lib/validation/message'
 
 export type MessageActionResult =
   | { ok: true }
-  | { ok: false; error: string; needsAuth?: boolean }
+  | { ok: false; error: string; needsJoin?: boolean }
 
 /**
  * 회의실 메시지를 다시 읽는다.
  *
- * 신원을 인자로 받지 않는다 — 세션에서 유도하므로 남의 "내 메시지" 표시를
- * 조회할 방법이 없다. 로그인하지 않았으면 읽기는 되고 isMine 만 전부 false 다.
+ * 신원을 인자로 받지 않는다 — 쿠키에서 유도하므로 남의 "내 메시지" 표시를
+ * 조회할 방법이 없다. 참여 전이면 읽기는 되고 isMine 만 전부 false 다.
  */
 export async function fetchMessages(plannerId: string): Promise<MessageItem[]> {
-  const user = await getSessionUser()
-  if (!user) return listMessages(plannerId, null)
-
-  const participant = await prisma.participant.findUnique({
-    where: { plannerId_userId: { plannerId, userId: user.id } },
-    select: { id: true },
-  })
-  return listMessages(plannerId, participant?.id ?? null)
+  const me = await getMyParticipation(plannerId)
+  return listMessages(plannerId, me?.participantId ?? null)
 }
 
 /**
  * 메시지를 보낸다.
  *
- * 마감 여부는 보지 않는다. 일정이 마감된 뒤에도 "그날 뭐 챙겨오지" 같은 대화는
+ * 마감 여부는 보지 않는다. 방이 마감된 뒤에도 "그날 뭐 챙겨오지" 같은 대화는
  * 계속 필요하다 — 마감은 시간 선택을 잠그는 것이지 대화를 잠그는 것이 아니다.
  */
 export async function sendMessage(input: unknown): Promise<MessageActionResult> {
@@ -41,7 +34,7 @@ export async function sendMessage(input: unknown): Promise<MessageActionResult> 
   const { plannerId, body } = parsed.data
 
   const guard = await requireParticipation(plannerId)
-  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  if (!guard.ok) return { ok: false, error: guard.error, needsJoin: true }
 
   try {
     await prisma.message.create({
@@ -62,7 +55,7 @@ export async function deleteMessage(input: {
   const { plannerId, messageId } = input
 
   const guard = await requireParticipation(plannerId)
-  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  if (!guard.ok) return { ok: false, error: guard.error, needsJoin: true }
 
   const message = await prisma.message.findUnique({
     where: { id: messageId },
