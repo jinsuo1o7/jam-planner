@@ -74,6 +74,45 @@ function addDaysUtc(d: Date, days: number): Date {
 }
 
 /* ------------------------------------------------------------------ */
+/* 날짜 전용(date-only) 변환                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * `'YYYY-MM-DD'` → UTC 자정 Date. `@db.Date` 왕복 규약과 동일한 표현.
+ * 2026-02-31 처럼 존재하지 않는 날짜는 거부한다.
+ */
+export function parseDateOnly(iso: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (!m) throw new Error(`invalid date-only string: ${iso}`)
+  const year = Number(m[1])
+  const month = Number(m[2]) - 1
+  const day = Number(m[3])
+  const date = new Date(Date.UTC(year, month, day))
+  if (date.getUTCMonth() !== month || date.getUTCDate() !== day) {
+    throw new Error(`date does not exist on the calendar: ${iso}`)
+  }
+  return date
+}
+
+/** UTC 자정 Date → `'YYYY-MM-DD'` */
+export function formatDateOnly(d: Date): string {
+  const y = d.getUTCFullYear()
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(d.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+/** IANA 타임존 문자열인지 런타임에서 확인한다. */
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* 크기                                                                */
 /* ------------------------------------------------------------------ */
 

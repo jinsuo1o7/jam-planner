@@ -1,26 +1,182 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* 응답 인원수 색상 강도 (결과 히트맵 + 선택 상태 공용) */
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+  --color-heat-5: var(--heat-5);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* 한글은 시스템 폰트로 렌더한다.
+     - iOS/macOS 는 Apple SD Gothic Neo → 브리프가 요구한 "iOS 느낌"이 그대로 나온다.
+     - 한글 웹폰트는 1MB 를 넘기 때문에 모바일 우선 서비스에서 내려받게 하지 않는다.
+     라틴/숫자만 Geist 를 쓴다 (subset: latin, 매우 가벼움). */
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', Pretendard, 'Malgun Gothic', system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 살짝 민트가 도는 캔버스 + 순백 카드. iOS 의 grouped background 감각. */
+  --background: oklch(0.98 0.005 165);
+  --foreground: oklch(0.19 0.008 165);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.008 165);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.008 165);
+
+  /* emerald-600 */
+  --primary: oklch(0.596 0.145 163.225);
+  --primary-foreground: oklch(0.99 0.012 166);
+
+  --secondary: oklch(0.965 0.01 165);
+  --secondary-foreground: oklch(0.432 0.095 166.913);
+
+  --muted: oklch(0.965 0.006 165);
+  --muted-foreground: oklch(0.52 0.015 165);
+
+  /* emerald-50 / emerald-800 */
+  --accent: oklch(0.979 0.021 166.113);
+  --accent-foreground: oklch(0.432 0.095 166.913);
+
+  --destructive: oklch(0.577 0.245 27.325);
+
+  --border: oklch(0.92 0.008 165);
+  --input: oklch(0.9 0.008 165);
+  /* emerald-500 */
+  --ring: oklch(0.696 0.17 162.48);
+
+  /* 0명 → 전원 가능. emerald-100 → 600 */
+  --heat-0: oklch(1 0 0);
+  --heat-1: oklch(0.95 0.052 163.051);
+  --heat-2: oklch(0.905 0.093 164.15);
+  --heat-3: oklch(0.845 0.143 164.978);
+  --heat-4: oklch(0.696 0.17 162.48);
+  --heat-5: oklch(0.596 0.145 163.225);
+
+  /* iOS 감각의 둥근 카드. 14px 기준 → rounded-2xl 이 25px 가 된다. */
+  --radius: 0.875rem;
+}
+
+.dark {
+  --background: oklch(0.16 0.008 170);
+  --foreground: oklch(0.97 0.005 165);
+  --card: oklch(0.21 0.01 170);
+  --card-foreground: oklch(0.97 0.005 165);
+  --popover: oklch(0.21 0.01 170);
+  --popover-foreground: oklch(0.97 0.005 165);
+
+  /* 어두운 배경에서는 emerald-400 이 대비를 확보한다 */
+  --primary: oklch(0.765 0.177 163.223);
+  --primary-foreground: oklch(0.22 0.035 170);
+
+  --secondary: oklch(0.27 0.012 170);
+  --secondary-foreground: oklch(0.95 0.052 163.051);
+
+  --muted: oklch(0.27 0.01 170);
+  --muted-foreground: oklch(0.7 0.015 165);
+
+  --accent: oklch(0.3 0.032 168);
+  --accent-foreground: oklch(0.905 0.093 164.15);
+
+  --destructive: oklch(0.704 0.191 22.216);
+
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.696 0.17 162.48);
+
+  --heat-0: oklch(0.23 0.008 170);
+  --heat-1: oklch(0.32 0.045 170);
+  --heat-2: oklch(0.42 0.08 167);
+  --heat-3: oklch(0.52 0.115 165);
+  --heat-4: oklch(0.648 0.155 163);
+  --heat-5: oklch(0.765 0.177 163.223);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    /* 모바일 가로 스크롤 시간표가 페이지 전체를 흔들지 않게 한다 */
+    overscroll-behavior-y: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /* 터치 시 파란 하이라이트 제거 — 시간표 드래그에서 특히 거슬린다 */
+  button,
+  [role='button'],
+  a,
+  [data-slot] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 숫자는 항상 폭이 같아야 시간축이 흔들리지 않는다 */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* iOS 홈바 영역을 침범하지 않는 하단 고정 바 */
+  .pb-safe {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .pt-safe {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
