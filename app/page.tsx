@@ -1,8 +1,8 @@
-import Link from 'next/link'
-import { ArrowRight, MessagesSquare, Music4, UsersRound } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { RecentRooms } from '@/components/planner/RecentRooms'
+import Link from 'next/link';
+import { ArrowRight, MessagesSquare, Music4, UsersRound } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { RecentRooms } from '@/components/planner/RecentRooms';
 
 /**
  * 소개 화면 (노로그인 버전).
@@ -22,29 +22,23 @@ const DEMO_GRID = [
   [2, 4, 4, 3],
   [1, 3, 4, 1],
   [0, 2, 2, 1],
-]
-const DEMO_DAYS = ['금', '토', '일', '월']
-const TOTAL = 4
+];
+const DEMO_DAYS = ['금', '토', '일', '월'];
+const TOTAL = 4;
 
-const HEAT = [
-  'bg-heat-0 border border-border/70',
-  'bg-heat-1',
-  'bg-heat-2',
-  'bg-heat-3',
-  'bg-heat-5',
-] as const
+const HEAT = ['bg-heat-0 border border-border/70', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-5'] as const;
 
 const STEPS = [
   { title: '방을 만들고 링크를 보내요', body: '날짜와 시간 범위만 정하면 끝입니다.' },
   { title: '각자 가능한 시간을 칠해요', body: '이름만 적으면 바로 시작합니다. 로그인은 없어요.' },
   { title: '겹치는 시간이 바로 보여요', body: '누가 언제 되는지 색 진하기로 드러납니다.' },
-]
+];
 
 const EXTRAS = [
   { icon: UsersRound, label: '누가 되는지' },
   { icon: Music4, label: '하고 싶은 곡' },
   { icon: MessagesSquare, label: '회의실 대화' },
-]
+];
 
 function OverlapPreview() {
   return (
@@ -65,11 +59,9 @@ function OverlapPreview() {
             row.map((count, c) => (
               <span
                 key={`${r}-${c}`}
-                className={`h-6 rounded-md ${HEAT[count]} ${
-                  count === TOTAL ? 'ring-2 ring-primary/30' : ''
-                }`}
+                className={`h-6 rounded-md ${HEAT[count]} ${count === TOTAL ? 'ring-2 ring-primary/30' : ''}`}
               />
-            ))
+            )),
           )}
         </div>
 
@@ -80,7 +72,7 @@ function OverlapPreview() {
         </p>
       </div>
     </div>
-  )
+  );
 }
 
 export default function Home() {
@@ -98,8 +90,8 @@ export default function Home() {
         </h1>
 
         <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
-          합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한 시간을
-          칠하고, 겹치는 시간이 바로 보입니다. <span className="text-foreground">로그인 없이.</span>
+          합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한 시간을 칠하고, 겹치는 시간이 바로
+          보입니다.
         </p>
       </div>
 
@@ -140,5 +132,5 @@ export default function Home() {
         ))}
       </div>
     </main>
-  )
+  );
 }
