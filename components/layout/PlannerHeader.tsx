@@ -33,6 +33,7 @@ export function PlannerHeader({
     { href: base, label: '시간' },
     { href: `${base}/result`, label: '결과' },
     { href: `${base}/songs`, label: '곡' },
+    { href: `${base}/room`, label: '회의실' },
   ]
 
   return (

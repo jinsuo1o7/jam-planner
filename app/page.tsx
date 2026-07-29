@@ -1,85 +1,35 @@
-import Link from 'next/link';
-import { ArrowRight, Hand, Link2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { ThemeToggle } from '@/components/layout/ThemeToggle';
-import { UserMenu } from '@/components/auth/UserMenu';
-import { MyPlanners } from '@/components/planner/MyPlanners';
+import Link from 'next/link'
+import { ArrowRight, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { UserMenu } from '@/components/auth/UserMenu'
+import { MyPlanners } from '@/components/planner/MyPlanners'
+import { getSessionUser } from '@/lib/auth'
 
 /**
- * 랜딩. 히어로는 이 서비스의 주장 그 자체 — "겹치는 시간이 눈에 보인다" — 를
- * 시간표 조각으로 직접 보여준다. 기능 나열보다 한 장의 격자가 빠르다.
+ * 랜딩.
+ *
+ * 로그인 여부에 따라 필요한 것이 다르므로 화면을 나눈다.
+ * - 이미 로그인한 사람은 "내 일정로 빨리 들어가기"가 목적이다. 소개는 필요 없다.
+ * - 처음 온 사람은 "이게 뭐고 어떻게 흘러가는지"를 알아야 시작할 수 있다.
+ *
+ * 예전에는 겹침을 보여주는 데모 격자(HeroGrid)를 뒀지만, 로그인한 사용자에게는
+ * 내 일정 목록이 훨씬 유용하고 처음 온 사람에게는 흐름 설명이 더 도움이 된다.
  */
 
-const DEMO_DAYS = ['금', '토', '일', '월'];
-const DEMO_TIMES = ['19:00', '20:00', '21:00', '22:00'];
-const TOTAL_PEOPLE = 4;
+/** 실제로 순서가 있는 흐름이므로 번호를 매긴다. */
+const STEPS = [
+  { title: '일정 방을 만들고 링크를 공유해요', body: '날짜와 시간 범위만 정하면 끝입니다.' },
+  { title: '각자 가능한 시간을 칠해요', body: '손가락으로 쓸어서 여러 칸을 한 번에 고릅니다.' },
+  {
+    title: '겹치는 시간을 확인해요',
+    body: '누가 언제 되는지 한눈에 보이고, 곡과 대화도 같은 방에서 정리됩니다.',
+  },
+]
 
-/** 행 × 열. 값은 "가능한 사람 수". 일요일 가운데가 전원 가능. */
-const DEMO_GRID = [
-  [1, 2, 1, 0],
-  [0, 2, 3, 1],
-  [1, 3, 4, 1],
-  [2, 4, 4, 2],
-  [2, 4, 4, 3],
-  [1, 3, 4, 1],
-  [0, 2, 2, 1],
-  [0, 1, 1, 0],
-];
+export default async function Home() {
+  const user = await getSessionUser()
 
-const HEAT_CLASS = ['bg-heat-0 border border-border', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-5'] as const;
-
-const POINTS = [
-  // { icon: UserRound, title: '로그인 없이', body: '이름만 입력하면 바로 참여합니다.' },
-  { icon: Hand, title: '손가락으로 드래그', body: '가능한 시간을 쓸어서 한 번에 칠합니다.' },
-  { icon: Link2, title: '링크 하나로', body: '주소를 보내는 것으로 초대가 끝납니다.' },
-];
-
-function HeroGrid() {
-  return (
-    <div className="rounded-3xl border bg-card p-5 shadow-sm">
-      <div className="flex gap-2.5">
-        <div className="tabular flex shrink-0 flex-col gap-[5px] pt-6 text-[11px] leading-none text-muted-foreground">
-          {DEMO_GRID.map((_, row) => (
-            <span key={row} className="flex h-5 items-center">
-              {row % 2 === 0 ? DEMO_TIMES[row / 2] : ''}
-            </span>
-          ))}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="grid grid-cols-4 gap-[5px]">
-            {DEMO_DAYS.map((day) => (
-              <span key={day} className="pb-1 text-center text-xs font-medium text-muted-foreground">
-                {day}
-              </span>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-4 gap-[5px]">
-            {DEMO_GRID.flatMap((row, rowIndex) =>
-              row.map((count, colIndex) => (
-                <span
-                  key={`${rowIndex}-${colIndex}`}
-                  className={`h-5 rounded-[5px] ${HEAT_CLASS[count]} ${
-                    count === TOTAL_PEOPLE ? 'ring-2 ring-primary/25' : ''
-                  }`}
-                />
-              )),
-            )}
-          </div>
-        </div>
-      </div>
-
-      <p className="mt-4 flex items-center gap-2 border-t pt-4 text-sm">
-        <span className="bg-heat-5 ring-primary/25 size-3.5 shrink-0 rounded-[4px] ring-2" />
-        <span className="font-medium">4명 모두 가능</span>
-        <span className="tabular text-muted-foreground">일요일 20:00–21:30</span>
-      </p>
-    </div>
-  );
-}
-
-export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col px-5 pt-10 pb-12">
       <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
@@ -91,42 +41,52 @@ export default function Home() {
           </div>
         </div>
 
-        <h1 className="mt-4 text-[2.5rem] leading-[1.08] font-semibold tracking-tight text-balance">
-          모두 되는 시간,
-          <br />한 번에.
-        </h1>
+        {user ? (
+          <h1 className="mt-4 text-[2rem] leading-tight font-semibold tracking-tight">
+            {user.name ? `${user.name} 님, ` : ''}어떤 방으로 갈까요?
+          </h1>
+        ) : (
+          <>
+            <h1 className="mt-4 text-[2.5rem] leading-[1.08] font-semibold tracking-tight text-balance">
+              모두 되는 시간,
+              <br />한 번에.
+            </h1>
+            <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
+              합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한
+              시간을 칠하고, 겹치는 시간이 바로 보입니다.
+            </p>
+          </>
+        )}
 
-        <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
-          합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한 시간을 칠하고, 겹치는 시간이 바로
-          보입니다.
-        </p>
-        <MyPlanners />
-
-        <Button asChild size="lg" className="mt-7 h-13 w-full text-base">
+        <Button asChild size="lg" className="mt-6 h-13 w-full text-base">
           <Link href="/planner/new">
-            일정 만들기
-            <ArrowRight />
+            {user ? <Plus /> : null}
+            {user ? '새 일정 방 만들기' : '시작하기'}
+            {user ? null : <ArrowRight />}
           </Link>
         </Button>
       </div>
 
-      <div className="animate-in fade-in slide-in-from-bottom-3 mt-9 duration-700">
-        <HeroGrid />
-      </div>
+      {/* 로그인한 사람에게는 이 목록이 사실상 홈이다 */}
+      <MyPlanners />
 
-      <ul className="mt-10 space-y-5">
-        {POINTS.map(({ icon: Icon, title, body }) => (
-          <li key={title} className="flex gap-3.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
-              <Icon className="size-4.5" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-medium">{title}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{body}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {!user && (
+        <ol className="mt-10 space-y-6">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="flex gap-3.5">
+              <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground">
+                {index + 1}
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <p className="font-medium">{step.title}</p>
+                <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                  {step.body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
     </main>
-  );
+  )
 }
