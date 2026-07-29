@@ -1,0 +1,130 @@
+// Jam Planner — 합주/모임 일정 조율
+// 설계 근거: docs/superpowers/specs/2026-07-29-jam-planner-design.md
+//
+// 로그인이 없으므로 User 모델을 만들지 않는다.
+// - 표시용 신원 = Participant.name
+// - 권한용 신원 = Participant.id (UUID, 클라이언트 localStorage 에 보관)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Planner {
+  /// nanoid(10) — 짧은 공유 링크용. 애플리케이션에서 생성한다.
+  id          String    @id
+  title       String
+  description String?
+
+  /// 조율 대상 날짜 범위 (양끝 포함). 시각 정보 없는 날짜.
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+
+  /// 자정 기준 분. 09:00 -> 540. startMinute < endMinute <= 1440.
+  /// endMinute 는 마지막 슬롯의 "끝"이므로 슬롯 시작값으로는 등장하지 않는다.
+  startMinute Int
+  endMinute   Int
+
+  /// 30 또는 60
+  slotMinutes Int
+
+  /// IANA 타임존. 모든 참여자가 이 기준으로 시간표를 본다.
+  timezone String
+
+  /// 관리자 인증용. 로그인 대신 사용한다.
+  adminKey String @unique @default(uuid(4))
+
+  /// 마감 시각. null 이면 응답 가능.
+  closedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  participants Participant[]
+  songs        SongSuggestion[]
+}
+
+model Participant {
+  /// localStorage 에 저장되는 토큰 겸 PK.
+  id        String @id @default(uuid(4))
+  plannerId String
+
+  /// 화면에 보여줄 원본 이름.
+  name String
+
+  /// 중복 판정용 정규화 값 (trim + 연속 공백 축약 + 소문자).
+  nameKey String
+
+  /// 추후 "다른 기기에서 이어받기" 를 붙일 자리. MVP 에서는 항상 null.
+  pinHash String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  planner      Planner          @relation(fields: [plannerId], references: [id], onDelete: Cascade)
+  availability Availability[]
+  votes        SongVote[]
+  songs        SongSuggestion[]
+
+  @@unique([plannerId, nameKey])
+  @@index([plannerId])
+}
+
+/// 참여자가 "가능하다"고 선택한 슬롯 1개.
+/// 선택 해제는 행 삭제로 표현한다 (false 를 저장하지 않는다).
+model Availability {
+  id            String @id @default(uuid(4))
+  participantId String
+
+  /// 비정규화. 결과 화면의 groupBy(slotStart) 집계를 조인 없이 처리하기 위함.
+  /// 항상 participant.plannerId 와 동일해야 하며, lib/availability.ts 에서만 쓴다.
+  plannerId String
+
+  /// 슬롯 시작 시각의 절대 표현(UTC). 그리드 인덱스가 아니라 절대 시각으로 저장하므로
+  /// 관리자가 날짜/시간 범위를 수정해도 기존 응답의 의미가 어긋나지 않는다.
+  slotStart DateTime @db.Timestamptz(3)
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, slotStart])
+  @@index([plannerId, slotStart])
+}
+
+/// 하고 싶은 곡 제안.
+model SongSuggestion {
+  id        String @id @default(uuid(4))
+  plannerId String
+
+  /// 제안자. 참여자가 삭제되면 곡은 남기고 제안자만 비운다.
+  participantId String?
+
+  title  String
+  artist String?
+  memo   String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  planner     Planner      @relation(fields: [plannerId], references: [id], onDelete: Cascade)
+  participant Participant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
+  votes       SongVote[]
+
+  @@index([plannerId])
+}
+
+/// 곡 좋아요. 복합 PK 로 1인 1곡 1표를 DB 차원에서 보장한다.
+model SongVote {
+  songId        String
+  participantId String
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  song        SongSuggestion @relation(fields: [songId], references: [id], onDelete: Cascade)
+  participant Participant    @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@id([songId, participantId])
+  @@index([participantId])
+}

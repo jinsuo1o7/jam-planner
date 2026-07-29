@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: jam-planner-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jam
+      POSTGRES_PASSWORD: jam_local_dev
+      POSTGRES_DB: jam_planner
+      # 한글 이름/곡명 정렬을 위해 UTF-8 로케일로 초기화
+      LANG: C.UTF-8
+    ports:
+      - '5432:5432'
+    volumes:
+      - jam-planner-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U jam -d jam_planner']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jam-planner-pgdata:
