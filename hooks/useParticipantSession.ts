@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocalValue } from '@/hooks/useLocalValue'
 import { resumeParticipation, type JoinResult } from '@/lib/actions/participant'
-import { removeLocal, storageKeys, writeLocal } from '@/lib/storage'
+import { rememberPlanner, removeLocal, storageKeys, writeLocal } from '@/lib/storage'
 
 export type ParticipantSession = { participantId: string; name: string }
 export type SessionPhase = 'checking' | 'anonymous' | 'joined'
@@ -40,6 +40,8 @@ export function useParticipantSession(plannerId: string) {
       if (result.ok) {
         setResumedSlots(result.slots)
         setSession({ participantId: result.participantId, name: result.name })
+        // 다시 찾아올 수 있게 최근 일정 목록 맨 앞으로 올린다.
+        rememberPlanner(plannerId)
       } else {
         // 관리자가 참여자를 지웠거나 다른 일정의 토큰이었다.
         removeLocal(storageKeys.participant(plannerId))
@@ -56,6 +58,7 @@ export function useParticipantSession(plannerId: string) {
     (result: Extract<JoinResult, { ok: true }>) => {
       writeLocal(storageKeys.participant(plannerId), result.participantId)
       writeLocal(storageKeys.recentName, result.name)
+      rememberPlanner(plannerId)
       setResumedSlots(result.slots)
       setSession({ participantId: result.participantId, name: result.name })
       setResumeFailed(false)

@@ -3,8 +3,16 @@
 import { nanoid } from 'nanoid'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/db'
+import { listPlannersByIds, type PlannerCard } from '@/lib/queries/planner'
 import { parseDateOnly } from '@/lib/slots'
 import { createPlannerSchema, toFieldErrors } from '@/lib/validation/planner'
+
+/** 랜딩의 "최근 일정" 목록. 요청한 id 중 아직 살아 있는 것만 돌려준다. */
+export async function getRememberedPlanners(ids: unknown): Promise<PlannerCard[]> {
+  if (!Array.isArray(ids)) return []
+  const safe = ids.filter((id): id is string => typeof id === 'string' && id.length <= 32).slice(0, 20)
+  return listPlannersByIds(safe)
+}
 
 export type CreatePlannerState = {
   /** 필드별 첫 오류. 폼이 각 입력 아래에 그대로 보여준다. */

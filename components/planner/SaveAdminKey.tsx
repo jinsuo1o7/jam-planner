@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { storageKeys, writeLocal } from '@/lib/storage'
+import { rememberPlanner, storageKeys, writeLocal } from '@/lib/storage'
 
 /**
  * 생성 직후 URL 로 전달된 관리자 키를 브라우저에 보관하고 주소에서 지운다.
@@ -21,6 +21,8 @@ export function SaveAdminKey({
 
   useEffect(() => {
     writeLocal(storageKeys.admin(plannerId), adminKey)
+    // 랜딩의 "최근 일정" 으로 다시 찾아올 수 있게 남긴다.
+    rememberPlanner(plannerId)
     router.replace(pathname)
   }, [plannerId, adminKey, pathname, router])
 

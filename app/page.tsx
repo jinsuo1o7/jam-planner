@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowRight, Hand, Link2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { RecentPlanners } from '@/components/planner/RecentPlanners'
 
 /**
  * 랜딩. 히어로는 이 서비스의 주장 그 자체 — "겹치는 시간이 눈에 보인다" — 를
@@ -113,6 +114,8 @@ export default function Home() {
           </Link>
         </Button>
       </div>
+
+      <RecentPlanners />
 
       <div className="animate-in fade-in slide-in-from-bottom-3 mt-9 duration-700">
         <HeroGrid />

@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { prisma } from '@/lib/db'
-import { toGridSpecDTO, type GridSpecDTO } from '@/lib/slots'
+import { formatDateOnly, toGridSpecDTO, type GridSpecDTO } from '@/lib/slots'
 
 /**
  * 페이지가 쓰는 읽기 쿼리를 한곳에 모은다.
@@ -67,6 +67,55 @@ export async function findParticipant(plannerId: string, participantId: string) 
   })
   if (!participant || participant.plannerId !== plannerId) return null
   return { id: participant.id, name: participant.name }
+}
+
+export type PlannerCard = {
+  id: string
+  title: string
+  startDate: string
+  endDate: string
+  closed: boolean
+  participantCount: number
+}
+
+/**
+ * 브라우저가 기억하는 id 들로 일정 요약을 읽는다. 이미 삭제된 일정은 빠진다.
+ *
+ * id 를 아는 것 자체가 곧 공유 링크를 아는 것이므로, 이 조회로 새로 노출되는
+ * 정보는 없다.
+ */
+export async function listPlannersByIds(ids: string[]): Promise<PlannerCard[]> {
+  if (ids.length === 0) return []
+
+  const planners = await prisma.planner.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true,
+      title: true,
+      startDate: true,
+      endDate: true,
+      closedAt: true,
+      _count: { select: { participants: true } },
+    },
+  })
+
+  const byId = new Map(planners.map((planner) => [planner.id, planner]))
+
+  // 클라이언트가 보낸 순서(최신순)를 유지한다.
+  return ids.flatMap((id) => {
+    const planner = byId.get(id)
+    if (!planner) return []
+    return [
+      {
+        id: planner.id,
+        title: planner.title,
+        startDate: formatDateOnly(planner.startDate),
+        endDate: formatDateOnly(planner.endDate),
+        closed: planner.closedAt !== null,
+        participantCount: planner._count.participants,
+      },
+    ]
+  })
 }
 
 export async function listParticipantNames(plannerId: string) {

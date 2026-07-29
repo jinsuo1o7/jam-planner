@@ -123,18 +123,17 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
 
   return (
     <div className="flex flex-1 flex-col gap-5 px-4 pt-4 pb-8">
-      {phase === 'anonymous' ? (
-        <>
-          {closed ? (
-            <p className="flex items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
-              <Lock className="size-4 shrink-0" />
-              마감된 일정이에요. 곡을 제안할 수 없습니다.
-            </p>
-          ) : (
-            <NameGate plannerId={plannerId} onJoined={join} />
-          )}
-        </>
-      ) : (
+      {/* 마감돼도, 이름을 넣지 않아도 목록은 항상 볼 수 있다.
+          그래서 제안 폼은 참여한 사람에게만 위쪽에 보여주고,
+          이름 입력은 목록 아래로 내려 열람을 가리지 않게 한다. */}
+      {closed && (
+        <p className="flex items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-sm text-muted-foreground">
+          <Lock className="size-4 shrink-0" />
+          마감된 일정이에요. 목록은 계속 볼 수 있습니다.
+        </p>
+      )}
+
+      {phase === 'joined' &&
         !closed && (
           <form onSubmit={submit} className="rounded-2xl border bg-card p-4 shadow-sm">
             <p className="text-sm font-medium">하고 싶은 곡 제안하기</p>
@@ -175,8 +174,7 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
               추가
             </Button>
           </form>
-        )
-      )}
+        )}
 
       {songs.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-14 text-center">
@@ -228,8 +226,15 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
 
               <button
                 type="button"
-                onClick={() => vote.mutate(song.id)}
-                disabled={!participantId || closed}
+                onClick={() => {
+                  // 이름이 없을 때 아무 반응 없이 막지 않고, 무엇을 해야 하는지 알려준다.
+                  if (!participantId) {
+                    toast.info('이름을 입력하면 투표할 수 있어요')
+                    return
+                  }
+                  vote.mutate(song.id)
+                }}
+                disabled={closed}
                 aria-pressed={song.votedByMe}
                 aria-label={`${song.title} 좋아요 ${song.voteCount}개`}
                 className={cn(
@@ -237,7 +242,7 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
                   song.votedByMe
                     ? 'border-primary/30 bg-accent text-primary'
                     : 'text-muted-foreground hover:bg-accent',
-                  (!participantId || closed) && 'cursor-not-allowed opacity-60'
+                  closed && 'cursor-not-allowed opacity-60'
                 )}
               >
                 <Heart className={cn('size-4', song.votedByMe && 'fill-current')} />
@@ -246,6 +251,13 @@ export function SongsPanel({ plannerId, closed, initialSongs }: Props) {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* 이름 입력은 목록 아래. 열람이 먼저다. */}
+      {phase === 'anonymous' && !closed && (
+        <div className="border-t pt-5">
+          <NameGate plannerId={plannerId} onJoined={join} />
+        </div>
       )}
 
       {phase === 'joined' && !closed && (

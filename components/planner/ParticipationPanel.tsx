@@ -19,6 +19,10 @@ type Props = {
   closed: boolean
 }
 
+/** 읽기 전용 격자에 넘기는 고정 값 — 매 렌더 새 객체를 만들지 않는다. */
+const EMPTY_SELECTION = new Set<string>()
+const noop = () => {}
+
 function SaveIndicator({ state, onRetry }: { state: string; onRetry: () => void }) {
   if (state === 'error') {
     return (
@@ -107,6 +111,7 @@ export function ParticipationPanel({ plannerId, grid, closed }: Props) {
           </p>
         )}
         {!closed && <NameGate plannerId={plannerId} onJoined={join} />}
+
         <div className="mt-5 text-center">
           <Button asChild variant="ghost">
             <Link href={`/planner/${plannerId}/result`}>
@@ -114,6 +119,18 @@ export function ParticipationPanel({ plannerId, grid, closed }: Props) {
               결과만 보기
             </Link>
           </Button>
+        </div>
+
+        {/* 이름을 넣지 않아도 어떤 날짜·시간을 조율하는지는 볼 수 있어야 한다. */}
+        <div className="mt-6">
+          <p className="mb-2 text-xs text-muted-foreground">조율 중인 시간표</p>
+          <SelectableGrid
+            spec={grid}
+            selected={EMPTY_SELECTION}
+            onChange={noop}
+            disabled
+            className="max-h-[min(45vh,24rem)]"
+          />
         </div>
       </div>
     )
