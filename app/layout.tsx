@@ -36,10 +36,10 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   // 확대를 막지 않는다 — 접근성 문제가 된다.
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7faf9' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b100e' },
-  ],
+  /* 기본 테마가 다크이므로 브라우저 UI 색도 다크에 맞춘다.
+     시스템 설정이 아니라 앱의 기본값을 따라가야 주소창과 화면이 어긋나지 않는다. */
+  themeColor: '#0b100e',
+  colorScheme: 'dark light',
 }
 
 export default function RootLayout({

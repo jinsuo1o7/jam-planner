@@ -28,26 +28,69 @@
      잡고 있으면 빌드 중 재생성이 `EPERM` 으로 실패한다
 4. **Deploy 를 누르기 전에** 아래 환경 변수를 먼저 넣는다
 
-## 2. DB 만들기 (Neon)
+## 2. DB 만들기
 
-Vercel 프로젝트 → **Storage → Create Database → Neon** 을 고르면 연결 문자열이
-환경 변수로 자동 주입된다. 이때 변수 이름이 `DATABASE_URL` 인지 확인한다
-(다른 이름으로 들어오면 `DATABASE_URL` 로 하나 더 추가한다).
+로컬 Docker Postgres 는 개발용으로 계속 쓰고, 배포용으로 관리형 Postgres 를 하나
+붙인다. 둘 중 아무거나 되고, **가장 손이 덜 가는 쪽은 Neon 통합**이다.
 
-직접 만들려면 [neon.tech](https://neon.tech) 에서 프로젝트를 만들고 연결 문자열을
-복사한다. **Pooled connection** 문자열을 쓴다 (서버리스에서 커넥션이 금방 고갈된다).
+### 방법 A — Neon (Vercel 통합, 가장 간단)
+
+Vercel 프로젝트 → **Storage → Create Database → Neon**
+
+가입·연결 문자열 복사가 필요 없다. Vercel 이 환경 변수를 자동으로 주입한다:
+
+- `DATABASE_URL` — pooled (그대로 쓴다)
+- `DATABASE_URL_UNPOOLED` — direct
+
+이 프로젝트는 direct 주소를 `DIRECT_URL` 이라는 이름으로 읽으므로, 변수 하나만
+직접 추가한다:
+
+```
+DIRECT_URL = (DATABASE_URL_UNPOOLED 와 같은 값)
+```
+
+### 방법 B — Supabase
+
+이미 Supabase 를 쓰고 있다면 이쪽도 좋다. **Project Settings → Database →
+Connection string** 에서 두 가지를 복사한다. 포트로 구분된다:
+
+```
+# Transaction pooler (port 6543) → 평소 쿼리용
+DATABASE_URL="postgresql://postgres.xxx:PW@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres?pgbouncer=true"
+
+# Direct (port 5432) → 마이그레이션용
+DIRECT_URL="postgresql://postgres.xxx:PW@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres"
+```
+
+pooled 주소에는 `?pgbouncer=true` 를 붙인다 (Prisma 가 prepared statement 를 끈다).
+
+> Supabase 의 Auth·Storage 기능은 쓰지 않는다. 이 앱은 카카오 로그인을 Auth.js 로
+> 직접 처리하므로 Supabase 는 순수 Postgres 로만 쓴다.
 
 ## 3. 환경 변수
 
 Vercel → **Settings → Environment Variables**
 
-| 이름 | 값 |
-| --- | --- |
-| `DATABASE_URL` | Neon pooled 연결 문자열 |
-| `AUTH_SECRET` | `npx auth secret` 로 생성한 값 (로컬과 달라도 된다) |
-| `AUTH_KAKAO_ID` | 카카오 REST API 키 |
-| `AUTH_KAKAO_SECRET` | 카카오 클라이언트 시크릿 |
-| `NEXT_PUBLIC_APP_URL` | `https://<배포도메인>` (공유 링크에 쓰임) |
+| 이름 | 값 | 어디서 얻나 |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon **pooled** 연결 문자열 (호스트에 `-pooler` 포함) | Neon 대시보드 → Connect |
+| `DIRECT_URL` | Neon **direct** 연결 문자열 (`-pooler` 없음) | 같은 화면에서 Pooled 토글을 끈 값 |
+| `AUTH_SECRET` | `npx auth secret` 로 생성한 랜덤 값 | 직접 생성 (로컬과 달라도 된다) |
+| `AUTH_KAKAO_ID` | 카카오 REST API 키 | 앱 → 플랫폼 키 → REST API 키 |
+| `AUTH_KAKAO_SECRET` | 카카오 클라이언트 시크릿 | 앱 → 플랫폼 키 → REST API 키 → 클라이언트 시크릿 |
+| `NEXT_PUBLIC_APP_URL` | `https://<배포도메인>` | 첫 배포 후 도메인이 정해지면 채운다 |
+
+`DIRECT_URL` 을 빼면 빌드 중 `prisma migrate deploy` 가 실패한다. 두 주소는 보통
+호스트 부분만 다르다:
+
+```
+DATABASE_URL="postgresql://user:pw@ep-xxx-pooler.ap-southeast-1.aws.neon.tech/db?sslmode=require"
+DIRECT_URL="postgresql://user:pw@ep-xxx.ap-southeast-1.aws.neon.tech/db?sslmode=require"
+```
+
+`NEXT_PUBLIC_APP_URL` 은 첫 배포 때는 몰라도 된다. 비워두면 요청 Host 에서 주소를
+유도하므로 공유 링크도 정상 동작한다. 도메인을 고정하고 싶을 때만 채우고, 넣은
+뒤에는 **재배포해야 반영된다** (`NEXT_PUBLIC_` 변수는 빌드 시점에 번들에 박힌다).
 
 > `AUTH_URL` 은 넣지 않아도 된다. `auth.ts` 에 `trustHost: true` 를 두었기 때문에
 > Vercel 이 주는 호스트를 그대로 신뢰한다.
