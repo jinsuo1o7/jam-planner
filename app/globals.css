@@ -34,6 +34,8 @@
   --color-heat-3: var(--heat-3);
   --color-heat-4: var(--heat-4);
   --color-heat-5: var(--heat-5);
+  /* 진한 칸(4~5단계) 위에 올릴 글자색 — 테마마다 반대 방향이어야 한다 */
+  --color-heat-strong-fg: var(--heat-strong-fg);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -89,6 +91,7 @@
   --heat-3: oklch(0.845 0.143 164.978);
   --heat-4: oklch(0.696 0.17 162.48);
   --heat-5: oklch(0.596 0.145 163.225);
+  --heat-strong-fg: oklch(0.99 0.012 166);
 
   /* iOS 감각의 둥근 카드. 14px 기준 → rounded-2xl 이 25px 가 된다. */
   --radius: 0.875rem;
@@ -127,6 +130,8 @@
   --heat-3: oklch(0.52 0.115 165);
   --heat-4: oklch(0.648 0.155 163);
   --heat-5: oklch(0.765 0.177 163.223);
+  /* 다크에서는 진한 칸이 오히려 밝으므로 글자를 어둡게 */
+  --heat-strong-fg: oklch(0.2 0.03 170);
 }
 
 @layer base {
