@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarCheck, Sparkles, UsersRound } from 'lucide-react'
+import { CalendarCheck, Share2, Sparkles, UsersRound } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { HeatmapGrid } from '@/components/schedule/HeatmapGrid'
@@ -146,11 +146,22 @@ export function ResultPanel({ plannerId, grid, initialData }: Props) {
         bySlot={data.bySlot}
       />
 
-      <Button asChild variant="outline" className="h-11">
-        <Link href={`/planner/${plannerId}`}>
-          <CalendarCheck />내 시간 고치기
-        </Link>
-      </Button>
+      <div className="grid gap-2.5">
+        <Button asChild variant="outline" className="h-11">
+          <Link href={`/planner/${plannerId}`}>
+            <CalendarCheck />내 시간 고치기
+          </Link>
+        </Button>
+
+        {/* 결과를 보다가 "아직 덜 모였네, 링크 다시 보내야지"가 되는 자리다.
+            링크를 다시 찾는 경로가 헤더 아이콘 하나뿐이면 놓치기 쉽다. */}
+        <Button asChild variant="outline" className="h-11">
+          <Link href={`/planner/${plannerId}/share`}>
+            <Share2 />
+            링크 다시 공유하기
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }

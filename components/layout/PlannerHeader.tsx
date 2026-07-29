@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Lock, Settings2, Share2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Lock, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -76,18 +76,13 @@ export function PlannerHeader({
 
           {userSlot}
 
-          {/* 만든 사람에게만 관리 화면을 안내한다 */}
-          {canManage && (
-            <Button asChild variant="ghost" size="icon" className="size-10 shrink-0">
-              <Link href={`${base}/manage`} aria-label="일정 관리">
-                <Settings2 />
-              </Link>
-            </Button>
-          )}
-
-          <Button asChild variant="ghost" size="icon" className="size-10 shrink-0">
-            <Link href={`${base}/share`} aria-label="공유하기">
+          {/* 톱니 아이콘은 없앴다 — 제목 자체가 관리 화면 진입점이므로 중복이고,
+              그 자리를 비워 "공유"에 글자를 붙일 수 있게 했다.
+              링크를 다시 찾는 것은 자주 있는 일이라 아이콘만으로는 부족하다. */}
+          <Button asChild variant="ghost" size="sm" className="h-9 shrink-0 px-2.5">
+            <Link href={`${base}/share`}>
               <Share2 />
+              공유
             </Link>
           </Button>
         </div>

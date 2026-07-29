@@ -27,6 +27,7 @@ import {
   updatePlannerInfo,
   type AdminResult,
 } from '@/lib/actions/admin'
+import { ShareLinkField } from '@/components/share/ShareLinkField'
 import { storageKeys } from '@/lib/storage'
 
 type Props = {
@@ -37,6 +38,8 @@ type Props = {
   participants: { id: string; name: string }[]
   /** 서버가 판정한 관리 권한 */
   canManage: boolean
+  /** 공유 링크 (서버에서 요청 Host 로 만든 절대 주소) */
+  shareUrl: string
   /** 소유자가 없는 예전 일정 — adminKey 로 권한을 이어받을 수 있다 */
   claimable: boolean
   isLoggedIn: boolean
@@ -55,6 +58,7 @@ export function ManagePanel({
   closed,
   participants,
   canManage,
+  shareUrl,
   claimable,
   isLoggedIn,
 }: Props) {
@@ -130,6 +134,15 @@ export function ManagePanel({
 
   return (
     <div className="space-y-5">
+      {/* 링크를 다시 찾는 것은 자주 있는 일이라, 관리 화면 맨 위에 바로 둔다 */}
+      <section className="rounded-2xl border bg-card p-4 shadow-sm">
+        <h2 className="font-semibold">공유 링크</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          이 주소를 보내면 누구나 참여할 수 있어요.
+        </p>
+        <ShareLinkField url={shareUrl} />
+      </section>
+
       <section className="rounded-2xl border bg-card p-4 shadow-sm">
         <h2 className="font-semibold">일정 정보</h2>
         <div className="mt-3 space-y-3">
