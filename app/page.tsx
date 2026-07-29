@@ -1,18 +1,18 @@
-import Link from 'next/link'
-import { ArrowRight, Hand, Link2, UserRound } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { UserMenu } from '@/components/auth/UserMenu'
-import { MyPlanners } from '@/components/planner/MyPlanners'
+import Link from 'next/link';
+import { ArrowRight, Hand, Link2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { UserMenu } from '@/components/auth/UserMenu';
+import { MyPlanners } from '@/components/planner/MyPlanners';
 
 /**
  * 랜딩. 히어로는 이 서비스의 주장 그 자체 — "겹치는 시간이 눈에 보인다" — 를
  * 시간표 조각으로 직접 보여준다. 기능 나열보다 한 장의 격자가 빠르다.
  */
 
-const DEMO_DAYS = ['금', '토', '일', '월']
-const DEMO_TIMES = ['19:00', '20:00', '21:00', '22:00']
-const TOTAL_PEOPLE = 4
+const DEMO_DAYS = ['금', '토', '일', '월'];
+const DEMO_TIMES = ['19:00', '20:00', '21:00', '22:00'];
+const TOTAL_PEOPLE = 4;
 
 /** 행 × 열. 값은 "가능한 사람 수". 일요일 가운데가 전원 가능. */
 const DEMO_GRID = [
@@ -24,21 +24,15 @@ const DEMO_GRID = [
   [1, 3, 4, 1],
   [0, 2, 2, 1],
   [0, 1, 1, 0],
-]
+];
 
-const HEAT_CLASS = [
-  'bg-heat-0 border border-border',
-  'bg-heat-1',
-  'bg-heat-2',
-  'bg-heat-3',
-  'bg-heat-5',
-] as const
+const HEAT_CLASS = ['bg-heat-0 border border-border', 'bg-heat-1', 'bg-heat-2', 'bg-heat-3', 'bg-heat-5'] as const;
 
 const POINTS = [
-  { icon: UserRound, title: '로그인 없이', body: '이름만 입력하면 바로 참여합니다.' },
+  // { icon: UserRound, title: '로그인 없이', body: '이름만 입력하면 바로 참여합니다.' },
   { icon: Hand, title: '손가락으로 드래그', body: '가능한 시간을 쓸어서 한 번에 칠합니다.' },
   { icon: Link2, title: '링크 하나로', body: '주소를 보내는 것으로 초대가 끝납니다.' },
-]
+];
 
 function HeroGrid() {
   return (
@@ -55,10 +49,7 @@ function HeroGrid() {
         <div className="min-w-0 flex-1">
           <div className="grid grid-cols-4 gap-[5px]">
             {DEMO_DAYS.map((day) => (
-              <span
-                key={day}
-                className="pb-1 text-center text-xs font-medium text-muted-foreground"
-              >
+              <span key={day} className="pb-1 text-center text-xs font-medium text-muted-foreground">
                 {day}
               </span>
             ))}
@@ -73,7 +64,7 @@ function HeroGrid() {
                     count === TOTAL_PEOPLE ? 'ring-2 ring-primary/25' : ''
                   }`}
                 />
-              ))
+              )),
             )}
           </div>
         </div>
@@ -85,7 +76,7 @@ function HeroGrid() {
         <span className="tabular text-muted-foreground">일요일 20:00–21:30</span>
       </p>
     </div>
-  )
+  );
 }
 
 export default function Home() {
@@ -102,13 +93,12 @@ export default function Home() {
 
         <h1 className="mt-4 text-[2.5rem] leading-[1.08] font-semibold tracking-tight text-balance">
           모두 되는 시간,
-          <br />
-          한 번에.
+          <br />한 번에.
         </h1>
 
         <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
-          합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한 시간을
-          칠하고, 겹치는 시간이 바로 보입니다.
+          합주도 회의도, 날짜 정하는 게 제일 오래 걸립니다. 링크를 보내면 각자 가능한 시간을 칠하고, 겹치는 시간이 바로
+          보입니다.
         </p>
 
         <Button asChild size="lg" className="mt-7 h-13 w-full text-base">
@@ -139,5 +129,5 @@ export default function Home() {
         ))}
       </ul>
     </main>
-  )
+  );
 }
