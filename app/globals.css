@@ -168,6 +168,17 @@
   .pt-safe {
     padding-top: max(0.5rem, env(safe-area-inset-top));
   }
+
+  /* 드래그 중 미리보기.
+     React 를 거치지 않고 이 속성만 직접 토글하므로 수백 칸을 칠해도
+     리렌더가 일어나지 않는다. 선택자 우선순위(0,2,0)가 bg-* 유틸리티(0,1,0)보다
+     높아야 하므로 같은 레이어 안에서 속성 선택자를 겹쳐 쓴다. */
+  [data-slot-cell][data-preview='on'] {
+    background-color: var(--heat-4);
+  }
+  [data-slot-cell][data-preview='off'] {
+    background-color: var(--heat-0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -36,6 +36,45 @@ export type GridSpec = {
   timezone: string
 }
 
+/**
+ * 서버 → 클라이언트로 넘기는 직렬화 가능한 형태.
+ *
+ * 슬롯 목록을 미리 펼쳐서 보내면 1600칸 × 25바이트로 payload 가 커진다.
+ * 대신 스펙만 넘기고 클라이언트가 같은 순수 함수로 그리드를 만든다.
+ */
+export type GridSpecDTO = {
+  /** 'YYYY-MM-DD' */
+  startDate: string
+  /** 'YYYY-MM-DD' */
+  endDate: string
+  startMinute: number
+  endMinute: number
+  slotMinutes: number
+  timezone: string
+}
+
+export function toGridSpec(dto: GridSpecDTO): GridSpec {
+  return {
+    startDate: parseDateOnly(dto.startDate),
+    endDate: parseDateOnly(dto.endDate),
+    startMinute: dto.startMinute,
+    endMinute: dto.endMinute,
+    slotMinutes: dto.slotMinutes,
+    timezone: dto.timezone,
+  }
+}
+
+export function toGridSpecDTO(spec: GridSpec): GridSpecDTO {
+  return {
+    startDate: formatDateOnly(spec.startDate),
+    endDate: formatDateOnly(spec.endDate),
+    startMinute: spec.startMinute,
+    endMinute: spec.endMinute,
+    slotMinutes: spec.slotMinutes,
+    timezone: spec.timezone,
+  }
+}
+
 export type DayColumn = {
   dayIndex: number
   /** 해당 날짜의 UTC 자정. 날짜 라벨 포맷팅 전용. */
@@ -264,6 +303,20 @@ export function buildGridIndex(spec: GridSpec): Map<SlotKey, SlotCoord> {
     }
   }
   return index
+}
+
+/**
+ * `[dayIndex][rowIndex]` → slotKey 행렬.
+ *
+ * 격자를 그리는 쪽과 드래그로 좌표를 다루는 쪽이 같은 행렬을 공유해야
+ * 좌표 해석이 어긋나지 않는다.
+ */
+export function buildSlotKeyMatrix(spec: GridSpec): SlotKey[][] {
+  const days = getDayCount(spec)
+  const rows = getRowCount(spec)
+  return Array.from({ length: days }, (_, dayIndex) =>
+    Array.from({ length: rows }, (_, rowIndex) => slotKey(slotStartAt(spec, dayIndex, rowIndex)))
+  )
 }
 
 /** 그리드 전체를 감싸는 절대 시각 경계. DB 쿼리 범위 조건에 쓴다. */
