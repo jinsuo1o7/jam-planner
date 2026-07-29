@@ -2,8 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ChevronLeft, Lock, Share2 } from 'lucide-react'
+import { ChevronLeft, Lock, Settings2, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useLocalValue } from '@/hooks/useLocalValue'
+import { storageKeys } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -17,10 +19,12 @@ type Props = {
 export function PlannerHeader({ plannerId, title, participantCount, closed }: Props) {
   const pathname = usePathname()
   const base = `/planner/${plannerId}`
+  const isAdmin = useLocalValue(storageKeys.admin(plannerId)) !== null
 
   const tabs = [
-    { href: base, label: '시간 고르기' },
+    { href: base, label: '시간' },
     { href: `${base}/result`, label: '결과' },
+    { href: `${base}/songs`, label: '곡' },
   ]
 
   return (
@@ -48,6 +52,15 @@ export function PlannerHeader({ plannerId, title, participantCount, closed }: Pr
               )}
             </p>
           </div>
+
+          {/* 관리자 키가 이 기기에 있을 때만 관리 화면을 안내한다 */}
+          {isAdmin && (
+            <Button asChild variant="ghost" size="icon" className="size-10 shrink-0">
+              <Link href={`${base}/manage`} aria-label="일정 관리">
+                <Settings2 />
+              </Link>
+            </Button>
+          )}
 
           <Button asChild variant="ghost" size="icon" className="size-10 shrink-0">
             <Link href={`${base}/share`} aria-label="공유하기">

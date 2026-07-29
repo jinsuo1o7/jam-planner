@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { Check, ChartNoAxesColumn, CircleAlert, Info, LoaderCircle, Lock } from 'lucide-react'
 import { toast } from 'sonner'
@@ -9,10 +9,8 @@ import { Button } from '@/components/ui/button'
 import { SelectableGrid } from '@/components/schedule/SelectableGrid'
 import { NameGate } from '@/components/planner/NameGate'
 import { useAutosave } from '@/hooks/useAutosave'
-import { useLocalValue } from '@/hooks/useLocalValue'
+import { useParticipantSession } from '@/hooks/useParticipantSession'
 import { saveAvailability } from '@/lib/actions/availability'
-import { resumeParticipation, type JoinResult } from '@/lib/actions/participant'
-import { removeLocal, storageKeys, writeLocal } from '@/lib/storage'
 import type { GridSpecDTO } from '@/lib/slots'
 
 type Props = {
@@ -20,8 +18,6 @@ type Props = {
   grid: GridSpecDTO
   closed: boolean
 }
-
-type Phase = 'checking' | 'anonymous' | 'joined'
 
 function SaveIndicator({ state, onRetry }: { state: string; onRetry: () => void }) {
   if (state === 'error') {
@@ -55,59 +51,19 @@ function SaveIndicator({ state, onRetry }: { state: string; onRetry: () => void 
   return null
 }
 
-type Session = { participantId: string; name: string }
-
 export function ParticipationPanel({ plannerId, grid, closed }: Props) {
-  /* 토큰은 localStorage 에 있어 서버가 SSR 시점에 알 수 없다.
-     그래서 마운트 후에 한 번 이어가기를 요청한다. */
-  const storedToken = useLocalValue(storageKeys.participant(plannerId))
-
-  const [session, setSession] = useState<Session | null>(null)
-  const [resumeFailed, setResumeFailed] = useState(false)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-
-  // 상태를 effect 에서 만들지 않고 유도한다.
-  const phase: Phase = session
-    ? 'joined'
-    : !storedToken || resumeFailed
-      ? 'anonymous'
-      : 'checking'
-
-  useEffect(() => {
-    if (!storedToken || session || resumeFailed) return
-
-    let cancelled = false
-    void (async () => {
-      const result = await resumeParticipation(plannerId, storedToken)
-      if (cancelled) return
-
-      if (result.ok) {
-        setSelected(new Set(result.slots))
-        setSession({ participantId: result.participantId, name: result.name })
-      } else {
-        // 관리자가 참여자를 지웠거나 다른 일정의 토큰이었다.
-        removeLocal(storageKeys.participant(plannerId))
-        setResumeFailed(true)
-      }
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [plannerId, storedToken, session, resumeFailed])
-
-  const handleJoined = useCallback(
-    (result: Extract<JoinResult, { ok: true }>) => {
-      writeLocal(storageKeys.participant(plannerId), result.participantId)
-      writeLocal(storageKeys.recentName, result.name)
-      setSelected(new Set(result.slots))
-      setSession({ participantId: result.participantId, name: result.name })
-    },
-    [plannerId]
-  )
-
+  const { phase, session, resumedSlots, join, invalidate } = useParticipantSession(plannerId)
   const participantId = session?.participantId ?? null
   const name = session?.name ?? ''
+
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  // 서버에서 받아온 기존 선택을 한 번만 반영한다.
+  const [appliedFor, setAppliedFor] = useState<string | null>(null)
+  if (resumedSlots && participantId && appliedFor !== participantId) {
+    setSelected(new Set(resumedSlots))
+    setAppliedFor(participantId)
+  }
 
   const save = useCallback(
     async (value: Set<string>) => {
@@ -118,17 +74,13 @@ export function ParticipationPanel({ plannerId, grid, closed }: Props) {
         slots: [...value],
       })
       if (!result.ok) {
-        if (result.expired) {
-          removeLocal(storageKeys.participant(plannerId))
-          setSession(null)
-          setResumeFailed(true)
-        }
+        if (result.expired) invalidate()
         toast.error(result.error)
         return false
       }
       return true
     },
-    [participantId, plannerId]
+    [invalidate, participantId, plannerId]
   )
 
   const { state: saveState, retry } = useAutosave({
@@ -154,7 +106,7 @@ export function ParticipationPanel({ plannerId, grid, closed }: Props) {
             마감된 일정이라 새로 참여할 수 없어요.
           </p>
         )}
-        {!closed && <NameGate plannerId={plannerId} onJoined={handleJoined} />}
+        {!closed && <NameGate plannerId={plannerId} onJoined={join} />}
         <div className="mt-5 text-center">
           <Button asChild variant="ghost">
             <Link href={`/planner/${plannerId}/result`}>
