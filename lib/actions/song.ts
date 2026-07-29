@@ -1,30 +1,23 @@
 'use server'
 
 import { prisma } from '@/lib/db'
-import { getSessionUser } from '@/lib/auth'
-import { requireOpenPlanner, requireParticipation } from '@/lib/participant'
+import { getMyParticipation, requireOpenPlanner, requireParticipation } from '@/lib/participant'
 import { listSongs, type SongItem } from '@/lib/queries/song'
 import { MAX_SONGS_PER_PARTICIPANT, addSongSchema } from '@/lib/validation/song'
 
 export type SongActionResult =
   | { ok: true }
-  | { ok: false; error: string; needsAuth?: boolean }
+  | { ok: false; error: string; needsJoin?: boolean }
 
 /**
  * 곡 목록을 다시 읽는다.
  *
- * 신원을 인자로 받지 않는다 — 세션에서 유도하므로 남의 "내 표" 상태를
- * 조회할 방법이 없다. 로그인하지 않았으면 표 정보 없이 목록만 돌려준다.
+ * 신원을 인자로 받지 않는다 — 쿠키에서 유도하므로 남의 "내 표" 상태를
+ * 조회할 방법이 없다. 참여 전이면 표 정보 없이 목록만 돌려준다.
  */
 export async function fetchSongs(plannerId: string): Promise<SongItem[]> {
-  const user = await getSessionUser()
-  if (!user) return listSongs(plannerId, null)
-
-  const participant = await prisma.participant.findUnique({
-    where: { plannerId_userId: { plannerId, userId: user.id } },
-    select: { id: true },
-  })
-  return listSongs(plannerId, participant?.id ?? null)
+  const me = await getMyParticipation(plannerId)
+  return listSongs(plannerId, me?.participantId ?? null)
 }
 
 export async function addSong(input: unknown): Promise<SongActionResult> {
@@ -38,7 +31,7 @@ export async function addSong(input: unknown): Promise<SongActionResult> {
   if (!open.ok) return { ok: false, error: open.error }
 
   const guard = await requireParticipation(plannerId)
-  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  if (!guard.ok) return { ok: false, error: guard.error, needsJoin: true }
   const participantId = guard.value.participation.participantId
 
   const mine = await prisma.songSuggestion.count({ where: { plannerId, participantId } })
@@ -77,10 +70,10 @@ export async function toggleSongVote(input: {
   if (!open.ok) return { ok: false, error: open.error }
 
   const guard = await requireParticipation(plannerId)
-  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  if (!guard.ok) return { ok: false, error: guard.error, needsJoin: true }
   const participantId = guard.value.participation.participantId
 
-  // 다른 일정의 곡에 투표하지 못하게 막는다.
+  // 다른 방의 곡에 투표하지 못하게 막는다.
   const song = await prisma.songSuggestion.findUnique({
     where: { id: songId },
     select: { plannerId: true },
@@ -115,7 +108,7 @@ export async function deleteSong(input: {
   const { plannerId, songId } = input
 
   const guard = await requireParticipation(plannerId)
-  if (!guard.ok) return { ok: false, error: guard.error, needsAuth: true }
+  if (!guard.ok) return { ok: false, error: guard.error, needsJoin: true }
   const participantId = guard.value.participation.participantId
 
   const song = await prisma.songSuggestion.findUnique({

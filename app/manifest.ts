@@ -8,7 +8,7 @@ import type { MetadataRoute } from 'next'
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Jam Planner — 합주 일정 조율',
+    name: 'Jam Planner — 합주 방 조율',
     short_name: 'Jam Planner',
     description: '링크 하나로 모두가 가능한 시간을 찾습니다.',
     lang: 'ko',
@@ -22,6 +22,6 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
       { src: '/icon-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
     ],
-    shortcuts: [{ name: '새 일정 만들기', url: '/planner/new' }],
+    shortcuts: [{ name: '새 방 만들기', url: '/planner/new' }],
   }
 }

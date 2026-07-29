@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { QueryProvider } from '@/components/providers/QueryProvider'
 import { RoomPanel } from '@/components/room/RoomPanel'
-import { getSessionUser } from '@/lib/auth'
 import { listMessages } from '@/lib/queries/message'
-import { getMyParticipation, getPlannerSummary } from '@/lib/queries/planner'
+import { getPlannerSummary } from '@/lib/queries/planner'
+import { getMyParticipation } from '@/lib/participant'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -19,8 +19,7 @@ export default async function RoomPage({ params }: Props) {
   if (!planner) notFound()
 
   // 대화는 누구나 볼 수 있고, 보내는 것은 참여 중인 사람만 할 수 있다.
-  const user = await getSessionUser()
-  const me = user ? await getMyParticipation(id, user.id) : null
+  const me = await getMyParticipation(id)
   const initialMessages = await listMessages(id, me?.participantId ?? null)
 
   return (
@@ -29,7 +28,6 @@ export default async function RoomPage({ params }: Props) {
         plannerId={planner.id}
         initialMessages={initialMessages}
         canWrite={me !== null}
-        isLoggedIn={user !== null}
       />
     </QueryProvider>
   )

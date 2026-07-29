@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Jam Planner — 합주 일정 조율',
+    default: 'Jam Planner — 합주 방 조율',
     template: '%s · Jam Planner',
   },
   description:

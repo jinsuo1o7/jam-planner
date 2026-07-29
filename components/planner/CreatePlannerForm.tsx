@@ -363,7 +363,7 @@ export function CreatePlannerForm() {
         <div className="mx-auto w-full max-w-lg">
           <Button type="submit" size="lg" className="h-12 w-full" disabled={isPending}>
             {isPending && <LoaderCircle className="animate-spin" />}
-            {isPending ? '만드는 중' : '일정 만들기'}
+            {isPending ? '만드는 중' : '방 만들기'}
           </Button>
         </div>
       </div>

@@ -1,11 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  KeyRound,
-  LoaderCircle,
+    LoaderCircle,
   Lock,
   LockOpen,
   Trash2,
@@ -18,9 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { useLocalValue } from '@/hooks/useLocalValue'
 import {
-  claimPlanner,
   deletePlanner,
   removeParticipant,
   setPlannerClosed,
@@ -28,7 +24,6 @@ import {
   type AdminResult,
 } from '@/lib/actions/admin'
 import { ShareLinkField } from '@/components/share/ShareLinkField'
-import { storageKeys } from '@/lib/storage'
 
 type Props = {
   plannerId: string
@@ -40,9 +35,6 @@ type Props = {
   canManage: boolean
   /** 공유 링크 (서버에서 요청 Host 로 만든 절대 주소) */
   shareUrl: string
-  /** 소유자가 없는 예전 일정 — adminKey 로 권한을 이어받을 수 있다 */
-  claimable: boolean
-  isLoggedIn: boolean
 }
 
 /**
@@ -59,12 +51,8 @@ export function ManagePanel({
   participants,
   canManage,
   shareUrl,
-  claimable,
-  isLoggedIn,
 }: Props) {
   const router = useRouter()
-  // 예전 일정의 관리자 키는 아직 브라우저에만 있다.
-  const legacyKey = useLocalValue(storageKeys.admin(plannerId))
 
   const [draftTitle, setDraftTitle] = useState(title)
   const [draftDescription, setDraftDescription] = useState(description ?? '')
@@ -84,32 +72,6 @@ export function ManagePanel({
   }
 
   if (!canManage) {
-    // 로그인 이전에 만든 일정 + 이 기기에 키가 남아 있음 → 계정으로 이어받는다.
-    if (claimable && legacyKey && isLoggedIn) {
-      return (
-        <div className="rounded-2xl border bg-card p-5 text-center shadow-sm">
-          <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-accent text-primary">
-            <KeyRound className="size-5" />
-          </div>
-          <h2 className="mt-4 font-semibold">관리 권한을 계정에 연결할까요?</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            로그인 기능이 생기기 전에 만든 일정이에요. 이 기기에 남아 있는 관리자 키로 지금
-            계정에 연결하면, 다른 기기에서도 관리할 수 있습니다.
-          </p>
-          <Button
-            className="mt-4 h-11 w-full"
-            disabled={isPending}
-            onClick={() =>
-              run(() => claimPlanner({ plannerId, adminKey: legacyKey }), '계정에 연결했어요')
-            }
-          >
-            {isPending && <LoaderCircle className="animate-spin" />}
-            내 계정에 연결
-          </Button>
-        </div>
-      )
-    }
-
     return (
       <div className="rounded-2xl border bg-card p-5 text-center shadow-sm">
         <div className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
@@ -117,17 +79,8 @@ export function ManagePanel({
         </div>
         <h2 className="mt-4 font-semibold">관리 권한이 없어요</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-          일정을 만든 사람만 수정하거나 마감할 수 있어요.
+          방을 만든 브라우저에서만 수정하거나 마감할 수 있어요.
         </p>
-        {!isLoggedIn && (
-          <Button asChild variant="outline" className="mt-4 h-11 w-full">
-            <Link
-              href={`/signin?callbackUrl=${encodeURIComponent(`/planner/${plannerId}/manage`)}`}
-            >
-              로그인
-            </Link>
-          </Button>
-        )}
       </div>
     )
   }
@@ -144,7 +97,7 @@ export function ManagePanel({
       </section>
 
       <section className="rounded-2xl border bg-card p-4 shadow-sm">
-        <h2 className="font-semibold">일정 정보</h2>
+        <h2 className="font-semibold">방 정보</h2>
         <div className="mt-3 space-y-3">
           <div className="space-y-2">
             <Label htmlFor="manage-title">제목</Label>
@@ -188,7 +141,7 @@ export function ManagePanel({
           저장
         </Button>
         <p className="mt-2.5 text-xs text-muted-foreground">
-          날짜와 시간 범위는 아직 바꿀 수 없어요. 바꾸려면 새 일정을 만들어 주세요.
+          날짜와 시간 범위는 아직 바꿀 수 없어요. 바꾸려면 새 방을 만들어 주세요.
         </p>
       </section>
 
@@ -249,7 +202,7 @@ export function ManagePanel({
       <section className="rounded-2xl border border-destructive/30 bg-card p-4 shadow-sm">
         <h2 className="flex items-center gap-1.5 font-semibold text-destructive">
           <TriangleAlert className="size-4" />
-          일정 삭제
+          방 삭제
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
           참여자 {participants.length}명의 응답과 제안된 곡이 모두 사라져요. 되돌릴 수 없습니다.
@@ -282,7 +235,7 @@ export function ManagePanel({
             onClick={() => setConfirmingDelete(true)}
           >
             <Trash2 />
-            일정 삭제
+            방 삭제
           </Button>
         )}
       </section>

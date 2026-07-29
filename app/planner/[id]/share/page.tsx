@@ -54,7 +54,7 @@ export default async function SharePage({ params }: Props) {
         <CircleCheckBig className="size-6" />
       </div>
 
-      <h1 className="mt-5 text-2xl font-semibold tracking-tight">일정을 만들었어요</h1>
+      <h1 className="mt-5 text-2xl font-semibold tracking-tight">방을 만들었어요</h1>
       <p className="mt-2 text-muted-foreground">이 링크를 보내면 각자 가능한 시간을 칠할 수 있어요.</p>
 
       <section className="mt-7 rounded-2xl border bg-card p-4 shadow-sm">
@@ -107,7 +107,7 @@ export default async function SharePage({ params }: Props) {
 
       {isOwner && (
         <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-          이 일정의 관리자예요. 어느 기기에서 로그인해도 수정하거나 마감할 수 있습니다.
+          이 방의 관리자예요. 어느 기기에서 로그인해도 수정하거나 마감할 수 있습니다.
         </p>
       )}
     </main>
