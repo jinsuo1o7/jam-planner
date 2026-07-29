@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jam Planner">
+  <!-- maskable: 어떤 모양으로 잘려도 살아남도록 안전 영역(중앙 80%) 안에만 그린다 -->
+  <rect width="512" height="512" fill="#059669" />
+  <g fill="#ffffff">
+    <rect x="160" y="160" width="82" height="82" rx="21" opacity="0.42" />
+    <rect x="270" y="160" width="82" height="82" rx="21" opacity="0.42" />
+    <rect x="160" y="270" width="82" height="82" rx="21" opacity="0.42" />
+    <rect x="270" y="270" width="82" height="82" rx="21" />
+  </g>
+</svg>
