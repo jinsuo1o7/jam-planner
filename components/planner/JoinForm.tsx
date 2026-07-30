@@ -41,13 +41,16 @@ export function JoinForm({ plannerId, defaultName, isEditing = false, onDone }: 
 
     startTransition(async () => {
       const result = await joinPlanner({ plannerId, name })
-      if (!result.ok) {
+      if (result.status === 'error') {
         setError(result.error)
         return
       }
-      // 다시 찾아올 수 있게 이 브라우저의 최근 방 목록에 남긴다.
+      if (result.status === 'needs-claim') {
+        // 되묻기 화면은 Task 4 에서 붙인다. 그때까지는 이름을 바꾸도록 안내한다.
+        setError('이미 있는 이름이에요. 다른 이름을 써 주세요.')
+        return
+      }
       rememberRoom(plannerId)
-      // 서버가 쿠키로 신원을 알기 때문에 새로 그리면 바뀐 이름이 반영된다.
       router.refresh()
       onDone?.(result.name)
     })

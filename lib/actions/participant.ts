@@ -1,34 +1,81 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { ensureParticipation, requireOpenPlanner } from '@/lib/participant'
-import { joinPlannerSchema } from '@/lib/validation/participant'
-
-export type JoinResult =
-  | { ok: true; participantId: string; name: string }
-  | { ok: false; error: string }
+import {
+  adoptParticipation,
+  getMyParticipation,
+  renameParticipation,
+  requireOpenPlanner,
+  startParticipation,
+  type ClaimCandidate,
+  type MyParticipation,
+} from '@/lib/participant'
+import { claimParticipationSchema, joinPlannerSchema } from '@/lib/validation/participant'
 
 /**
- * 이 방에 참여를 시작한다(또는 표시 이름을 바꾼다).
+ * 결과가 세 갈래여서 기존 `{ ok: true } | { ok: false }` 형태를 버렸다.
+ * "성공도 실패도 아닌 되묻는 상태"를 표현할 수 없기 때문이다.
+ */
+export type JoinResult =
+  | ({ status: 'joined' } & MyParticipation)
+  | ({ status: 'needs-claim' } & ClaimCandidate)
+  | { status: 'error'; error: string }
+
+export type ClaimResult = ({ status: 'joined' } & MyParticipation) | { status: 'error'; error: string }
+
+/**
+ * 이 방에 참여를 시작한다(또는 표시 정보를 바꾼다).
  *
- * 신원은 세션이 정하므로 여기서 받는 이름은 "표시용"일 뿐이다.
- * 이름이 겹쳐도 상관없다 — 같은 사람인지는 userId 로 판정한다.
+ * 쿠키가 있으면 이름 바꾸기, 없으면 새 참여다. 새 참여가 이미 있는 이름·포지션과
+ * 부딪히면 곧바로 이어받지 않고 되묻는다(`needs-claim`) — 조용히 이어받으면
+ * "내가 안 칠했는데 칠해져 있다"는 혼란이 생기고, 진짜 동명이인은 서로의 응답을
+ * 덮어쓴다.
  */
 export async function joinPlanner(input: unknown): Promise<JoinResult> {
   const parsed = joinPlannerSchema.safeParse(input)
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? '이름을 확인해 주세요' }
+    return { status: 'error', error: parsed.error.issues[0]?.message ?? '이름을 확인해 주세요' }
   }
-  const { plannerId, name } = parsed.data
+  const { plannerId, name, position } = parsed.data
 
   const open = await requireOpenPlanner(plannerId)
-  if (!open.ok) return { ok: false, error: open.error }
+  if (!open.ok) return { status: 'error', error: open.error }
 
-  const result = await ensureParticipation(plannerId, name)
-  if (!result.ok) return { ok: false, error: result.error }
+  const me = await getMyParticipation(plannerId)
+  if (me) {
+    const renamed = await renameParticipation(me.participantId, name, position)
+    if (!renamed.ok) return { status: 'error', error: renamed.error }
+    revalidatePath(`/planner/${plannerId}`)
+    return { status: 'joined', ...renamed.value }
+  }
 
-  // 서버가 신원을 알기 때문에 새로 고치면 내 선택이 그대로 복원된다.
+  const started = await startParticipation(plannerId, name, position)
+  if (started.kind === 'error') return { status: 'error', error: started.error }
+  // 되묻는 단계에서는 아직 아무것도 바뀌지 않았으므로 revalidate 하지 않는다.
+  if (started.kind === 'taken') return { status: 'needs-claim', ...started.existing }
+
   revalidatePath(`/planner/${plannerId}`)
+  return { status: 'joined', ...started.value }
+}
 
-  return { ok: true, participantId: result.value.participantId, name: result.value.name }
+/**
+ * 다른 기기에서 기존 참여를 이어받는다.
+ *
+ * 쿠키를 요구하지 않는다. 마감된 방에서는 거부한다 — 마감 후에는 새 참여도 막고
+ * 있는데 이어받기만 열어 두면 앞뒤가 맞지 않고, 결과 화면은 참여 없이도 볼 수 있어
+ * 잃는 것도 없다.
+ */
+export async function claimParticipation(input: unknown): Promise<ClaimResult> {
+  const parsed = claimParticipationSchema.safeParse(input)
+  if (!parsed.success) return { status: 'error', error: '참여 정보를 찾을 수 없어요' }
+  const { plannerId, participantId } = parsed.data
+
+  const open = await requireOpenPlanner(plannerId)
+  if (!open.ok) return { status: 'error', error: open.error }
+
+  const adopted = await adoptParticipation(plannerId, participantId)
+  if (!adopted.ok) return { status: 'error', error: adopted.error }
+
+  revalidatePath(`/planner/${plannerId}`)
+  return { status: 'joined', ...adopted.value }
 }
