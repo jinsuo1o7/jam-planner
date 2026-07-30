@@ -14,7 +14,8 @@
 
 - **Next.js 16 규칙** — `params`/`searchParams` 는 Promise 이므로 반드시 `await`. `AGENTS.md` 지시대로 애매하면 `node_modules/next/dist/docs/` 를 먼저 읽는다.
 - **`server-only` 경계** — `lib/participant.ts`, `lib/guest.ts`, `lib/queries/*` 는 `import 'server-only'` 를 유지한다. 클라이언트 컴포넌트가 쓸 순수 헬퍼는 `lib/identity.ts`(server-only 없음)에 둔다.
-- **정규화 규칙 일치** — 애플리케이션 `identityKeyOf` = `trim → 연속 공백 1칸 → 소문자화`. SQL 마이그레이션은 `lower(btrim(regexp_replace(v, '\s+', ' ', 'g')))` 로 **정확히 같아야** 한다.
+- **정규화 규칙 일치** — 애플리케이션 `identityKeyOf` = `trim → 연속 공백 1칸 → 소문자화`. SQL 은 같은 결과를 내야 하는데, **`\s` 만으로는 어긋난다.** 실측 결과 Postgres 의 `\s` 는 U+3000(전각 공백)은 잡지만 **U+00A0(줄바꿈 없는 공백)은 잡지 않고**, JavaScript 의 `\s` 는 둘 다 잡는다. 그래서 SQL 은 반드시 `btrim(regexp_replace(translate(v, U&'\00A0', ' '), '\s+', ' ', 'g'))` 형태로 U+00A0 을 먼저 치환해야 한다. 이 처리를 빼면 U+00A0 이 섞인 기존 이름의 신원 키가 JS 가 만드는 키와 달라져, 그 사람은 다른 기기에서 자기 참여를 영원히 찾을 수 없다.
+- **주석 톤은 기존 코드베이스를 따른다** — 주석과 JSDoc 은 평서형 한다체다(`정리한다`, `쓸 수 없다`). 아래 "한국어 UI 문구" 제약은 **화면에 보이는 문자열에만** 적용된다.
 - **별칭 표는 게이트 전용** — 괄호 분해 여부만 판단한다. 저장 값은 괄호 안 원문을 유지한다. `"일렉기타"` 를 `"기타"` 로 접으면 서로 다른 두 사람이 합쳐진다.
 - **포지션 미입력** = `position` 이 `NULL`, `positionKey` 가 `''`. 방마다 하나만 존재할 수 있다.
 - **한국어 UI 문구** — 기존 톤을 따른다: 반말 아님, "~해요/~예요", 오류는 다음 행동을 알려준다.
@@ -374,18 +375,28 @@ ALTER TABLE "Participant"
   ADD COLUMN "nameKey" TEXT NOT NULL DEFAULT '',
   ADD COLUMN "positionKey" TEXT NOT NULL DEFAULT '';
 
+-- 1.5 이름을 먼저 정규화한다. 뒤의 모든 단계가 깨끗한 값 위에서 돌게 되어
+--     translate/regexp 를 반복하지 않아도 된다.
+--
+--     translate 로 U+00A0 을 먼저 공백으로 바꾸는 것이 핵심이다. 실측하면
+--     Postgres 의 '\s' 는 U+3000(전각 공백)은 잡지만 U+00A0 은 잡지 않는데,
+--     JavaScript 의 '\s' 는 둘 다 잡는다. 이 줄이 없으면 U+00A0 이 섞인 이름의
+--     신원 키가 lib/identity.ts 가 만드는 키와 달라져, 그 사람은 다른 기기에서
+--     자기 참여를 영원히 찾을 수 없다.
+UPDATE "Participant"
+SET "name" = btrim(regexp_replace(translate("name", U&'\00A0', ' '), '\s+', ' ', 'g'));
+
 -- 2. 괄호 분해. 아래 목록은 lib/identity.ts 의 LEGACY_POSITIONS 스냅샷이다.
 --    나중에 lib 쪽 목록을 늘려도 이 마이그레이션은 바뀌지 않는다 — 정상이다.
 --    과거 마이그레이션이 현재 코드를 따라 움직이면 환경마다 결과가 달라진다.
+--    1.5 에서 name 이 이미 정규화되어 있으므로 btrim 만 남긴다 (괄호 앞 공백 제거용).
 WITH split AS (
   SELECT
     id,
-    btrim(regexp_replace(
-      substring("name" from '^(.*)[(（][^()（）]+[)）]$'), '\s+', ' ', 'g')) AS head,
-    btrim(regexp_replace(
-      substring("name" from '[(（]([^()（）]+)[)）]$'), '\s+', ' ', 'g')) AS inner_value
+    btrim(substring("name" from '^(.*)[(（][^()（）]+[)）]$')) AS head,
+    btrim(substring("name" from '[(（]([^()（）]+)[)）]$'))   AS inner_value
   FROM "Participant"
-  WHERE btrim("name") ~ '[(（][^()（）]+[)）]$'
+  WHERE "name" ~ '[(（][^()（）]+[)）]$'
 )
 UPDATE "Participant" p
 SET "name" = s.head, "position" = s.inner_value
@@ -400,10 +411,8 @@ WHERE p.id = s.id
     '키보드', '건반', '피아노', 'keyboard', 'key'
   );
 
--- 3. 표시 값 정리와 키 계산. lib/identity.ts 의 규칙과 같아야 한다.
-UPDATE "Participant" SET
-  "name" = btrim(regexp_replace("name", '\s+', ' ', 'g')),
-  "position" = btrim(regexp_replace("position", '\s+', ' ', 'g'));
+-- 3. 키 계산. name·position 은 1.5 와 2 를 거쳐 이미 정규화되어 있으므로
+--    남은 일은 소문자화뿐이다 — lib/identity.ts 의 identityKeyOf 와 같은 결과가 된다.
 
 -- 빈 포지션은 NULL 로 통일한다 (표시용). 키는 빈 문자열을 쓴다.
 UPDATE "Participant" SET "position" = NULL WHERE "position" = '';
@@ -510,6 +519,20 @@ SELECT
 FROM (VALUES ('지수(기타)'), ('민호(대타)'), ('(기타)'), ('지수(기타)(리더)'), ('하늘'))
   AS t(v);
 ```
+
+그리고 **정규화가 JS 와 일치하는지** 확인한다. 이 쿼리가 1.5 단계의 핵심을 검증한다:
+
+```sql
+SELECT
+  btrim(regexp_replace(translate(v, U&'\00A0', ' '), '\s+', ' ', 'g')) AS normalized,
+  -- translate 를 뺐을 때 어떻게 어긋나는지 나란히 본다
+  btrim(regexp_replace(v, '\s+', ' ', 'g')) AS without_translate
+FROM (VALUES (E' 진수  기타 '), (E'지수　기타')) AS t(v);
+```
+
+Expected: `normalized` 는 두 행 모두 공백 하나로 접힌다(`진수 기타`, `지수 기타`).
+`without_translate` 는 첫 행에서 U+00A0 이 그대로 남아 다른 값이 된다 — 이것이 `translate` 가
+필요한 이유다. 두 값이 첫 행에서 같게 나오면 `translate` 가 빠진 것이므로 SQL 을 고친다.
 
 Expected:
 
