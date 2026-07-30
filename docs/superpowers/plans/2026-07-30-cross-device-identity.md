@@ -539,15 +539,34 @@ FROM "Participant" p ORDER BY slots DESC;
 
 Expected: 모든 행의 `rn` 이 1 이다(중복이 없으므로). 쿼리가 문법 오류 없이 돌면 4단계 SQL 도 유효하다.
 
-- [ ] **Step 8: 생성된 클라이언트로 타입 확인**
+- [ ] **Step 8: `ensureParticipation` 에 상기보를 넣어 빌드를 초록으로 유지**
 
-Run: `npx prisma generate && npm run typecheck`
-Expected: `lib/participant.ts` 가 `nameKey`/`positionKey` 를 채우지 않아 **에러가 난다** — 이것이 Task 3 의 시작점이다. 에러가 `lib/participant.ts` 의 `participant.create` 한 곳에만 나오는지 확인한다.
+`npx prisma generate` 를 돌리면 `lib/participant.ts` 의 `participant.create` 가 `nameKey`/`positionKey`
+를 채우지 않아 타입 에러가 난다. **이 태스크 안에서 막는다** — 태스크마다 빌드가 초록이어야 각
+태스크를 독립적으로 리뷰할 수 있다. Task 3 이 이 함수를 통째로 걷어내므로 여기서는 최소 두 줄만
+넣는다.
+
+`lib/participant.ts` 의 `prisma.participant.create` 호출을 바꾼다 (`ensureParticipation` 안):
+
+```ts
+    const created = await prisma.participant.create({
+      // Task 3 에서 이 함수는 startParticipation 으로 대체된다. 여기서는 새 컬럼을
+      // 채워 빌드를 초록으로 유지하는 것만 한다.
+      data: { plannerId, name, nameKey: identityKeyOf(name), positionKey: '' },
+      select: { id: true, name: true },
+    })
+```
+
+파일 상단에 `import { identityKeyOf } from '@/lib/identity'` 를 추가한다. `normalizeName` 은
+아직 이 파일에 남겨 둔다 (Task 3 에서 `lib/identity.ts` 로 옮긴다).
+
+Run: `npx prisma generate && npm run typecheck && npm run lint && npm run build`
+Expected: 네 명령 모두 성공
 
 - [ ] **Step 9: 커밋**
 
 ```bash
-git add prisma/schema.prisma prisma/migrations prisma/seed.mts
+git add prisma/schema.prisma prisma/migrations prisma/seed.mts lib/participant.ts
 git commit -m "feat(db): Participant 에 포지션과 신원 키 추가
 
 (plannerId, nameKey, positionKey) 유일 제약으로 중복 참여자를 DB 에서 막는다.
@@ -561,7 +580,8 @@ positionKey 를 nullable 로 두지 않는 이유: Postgres 의 unique 는 NULL 
 중복은 가능 시간을 가장 많이 고른 행을 남기고 지운다. 늦은 쪽을 지우면 폰으로 먼저
 참여했다 PC에서 제대로 칠한 경우에 응답이 더 많은 행을 지운다.
 
-typecheck 는 Task 3 까지 깨진 상태다 (participant.create 가 키를 채우지 않는다)."
+ensureParticipation 에는 새 컬럼을 채우는 두 줄만 넣었다. Task 3 이 이 함수를 걷어내지만
+태스크마다 빌드는 초록이어야 한다."
 ```
 
 ---
@@ -938,20 +958,61 @@ export async function claimParticipation(input: unknown): Promise<ClaimResult> {
 }
 ```
 
-- [ ] **Step 4: 타입 확인 — `JoinForm` 이 깨지는지 본다**
+- [ ] **Step 4: `JoinForm` 을 새 결과 타입에 맞춘다 (최소 변경)**
 
-Run: `npm run typecheck`
-Expected: `components/planner/JoinForm.tsx` 에서 **에러가 난다** — `result.ok` 와 `result.name` 이 더 이상 없다. 이것이 Task 4 의 시작점이다. 다른 파일에서 에러가 나면 `ensureParticipation` 을 쓰던 곳이 남아 있는지 확인한다.
+`JoinForm` 이 `result.ok` 를 보고 있어 타입이 깨진다. **이 태스크 안에서 맞춘다** — 태스크마다
+빌드가 초록이어야 한다. 포지션 입력 UI 와 되묻기 화면은 Task 4 가 담당하므로, 여기서는 `status`
+분기만 바꾸고 `needs-claim` 은 안내 문구로 처리한다.
+
+`submit` 안의 결과 처리만 교체한다 (나머지는 그대로):
+
+```tsx
+    startTransition(async () => {
+      const result = await joinPlanner({ plannerId, name })
+      if (result.status === 'error') {
+        setError(result.error)
+        return
+      }
+      if (result.status === 'needs-claim') {
+        // 되묻기 화면은 Task 4 에서 붙인다. 그때까지는 이름을 바꾸도록 안내한다.
+        setError('이미 있는 이름이에요. 다른 이름을 써 주세요.')
+        return
+      }
+      rememberRoom(plannerId)
+      router.refresh()
+      onDone?.(result.name)
+    })
+```
+
+- [ ] **Step 5: `ensureParticipation` 잔재가 없는지 확인**
 
 ```bash
 grep -rn "ensureParticipation" --include=*.ts --include=*.tsx . --exclude-dir=node_modules
 ```
 Expected: 아무것도 안 나온다.
 
-- [ ] **Step 5: 커밋**
+- [ ] **Step 6: 타입·린트·빌드 확인**
+
+Run: `npm run typecheck && npm run lint && npm run build`
+Expected: 세 명령 모두 성공
+
+- [ ] **Step 7: 브라우저로 회귀 확인**
+
+포지션 UI 는 아직 없지만 기존 동작이 깨지지 않았는지 본다:
 
 ```bash
-git add lib/participant.ts lib/actions/participant.ts lib/validation/participant.ts
+npm run db:reset && npm run dev
+```
+
+1. 새 방을 만들고 이름만으로 참여 → 칸 칠하기 → 새로고침에 복원된다
+2. 이름 바꾸기가 동작한다
+3. 시크릿 창에서 같은 이름으로 참여 시도 → "이미 있는 이름이에요. 다른 이름을 써 주세요."
+   (Task 4 에서 되묻기 화면으로 바뀐다)
+
+- [ ] **Step 8: 커밋**
+
+```bash
+git add lib/participant.ts lib/actions/participant.ts lib/validation/participant.ts components/planner/JoinForm.tsx
 git commit -m "refactor(participant): 참여 흐름을 세 갈래로 나누고 포지션을 받는다
 
 ensureParticipation 하나가 만들기·이름 바꾸기를 겸하고 있었다. 여기에 이어받기까지
@@ -965,7 +1026,7 @@ ensureParticipation 하나가 만들기·이름 바꾸기를 겸하고 있었다
 
 JoinResult 를 status 3갈래로 바꿨다. ok:boolean 으로는 되묻는 상태를 표현할 수 없다.
 
-typecheck 는 Task 4 까지 깨진 상태다 (JoinForm 이 result.ok 를 본다)."
+JoinForm 은 status 분기만 맞췄다. 되묻기 화면과 포지션 입력은 Task 4 가 붙인다."
 ```
 
 ---
@@ -1073,6 +1134,9 @@ export function PositionPicker({ value, onChange, disabled }: Props) {
 ```
 
 - [ ] **Step 2: `JoinForm` 개편**
+
+Task 3 이 `status` 분기만 맞춰 둔 상태다(`needs-claim` 을 오류 문구로 처리). 아래 코드가 그 상기보를
+대체한다 — 파일 전체를 이 내용으로 교체한다.
 
 ```tsx
 'use client'
