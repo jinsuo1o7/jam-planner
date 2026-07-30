@@ -22,6 +22,19 @@ export function normalizeName(name: string): string {
 export type Guarded<T> = { ok: true; value: T } | { ok: false; error: string }
 export type MyParticipation = { participantId: string; name: string }
 
+/**
+ * (plannerId, nameKey, positionKey) 유일 제약 위반. 방에 같은 이름이 이미 있으면
+ * 나거나 이름을 그렇게 바꾸려 할 때 난다. 다시 시도해도 통하지 않으므로
+ * 일반 오류와 구분해서 알려야 한다.
+ */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  )
+}
+
 /** 마감된 방에는 쓸 수 없다. */
 export async function requireOpenPlanner(plannerId: string): Promise<Guarded<{ id: string }>> {
   const planner = await prisma.planner.findUnique({
@@ -77,7 +90,9 @@ export async function ensureParticipation(
       if (existing?.plannerId === plannerId) {
         const updated = await prisma.participant.update({
           where: { id: existingId },
-          data: { name },
+          // nameKey 를 같이 갱신하지 않으면 이름을 바꾼 뒤에도 키가 옛 이름에 남아
+          // 다른 기기에서 자기 참여를 찾지 못한다.
+          data: { name, nameKey: identityKeyOf(name) },
           select: { id: true, name: true },
         })
         return { ok: true, value: { participantId: updated.id, name: updated.name } }
@@ -94,6 +109,9 @@ export async function ensureParticipation(
     return { ok: true, value: { participantId: created.id, name: created.name } }
   } catch (error) {
     console.error('ensureParticipation failed', error)
+    if (isUniqueViolation(error)) {
+      return { ok: false, error: '이미 있는 이름이에요. 다른 이름을 써 주세요.' }
+    }
     return { ok: false, error: '참여하지 못했어요. 잠시 후 다시 시도해 주세요.' }
   }
 }

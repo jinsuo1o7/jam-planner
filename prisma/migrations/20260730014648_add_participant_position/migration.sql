@@ -13,13 +13,25 @@ ALTER TABLE "Participant"
 -- 1.5 이름을 먼저 정규화한다. 뒤의 모든 단계가 깨끗한 값 위에서 돌게 되어
 --     translate/regexp 를 반복하지 않아도 된다.
 --
---     translate 로 U+00A0 을 먼저 공백으로 바꾸는 것이 핵심이다. 실측하면
+--     translate 로 비ASCII 공백을 먼저 일반 공백으로 바꾸는 것이 핵심이다. 실측하면
 --     Postgres 의 '\s' 는 U+3000(전각 공백)은 잡지만 U+00A0 은 잡지 않는데,
 --     JavaScript 의 '\s' 는 둘 다 잡는다. 이 줄이 없으면 U+00A0 이 섞인 이름의
 --     신원 키가 lib/identity.ts 가 만드는 키와 달라져, 그 사람은 다른 기기에서
 --     자기 참여를 영원히 찾을 수 없다.
+--
+--     아래 19개는 JavaScript '\s' 의 비ASCII 쪽 전부다 (U+00A0, U+1680,
+--     U+2000~200A, U+2028, U+2029, U+202F, U+205F, U+3000, U+FEFF). U+00A0 만
+--     막으면 나머지가 같은 방식으로 어긋난다 — 드물 뿐 같은 결함이다. U+3000 은
+--     Postgres 가 이미 잡지만 목록을 눈으로 확인할 수 있게 함께 적는다.
+--     두 인자의 길이는 반드시 같아야 한다 (19 코드포인트 / 공백 19개).
 UPDATE "Participant"
-SET "name" = btrim(regexp_replace(translate("name", U&'\00A0', ' '), '\s+', ' ', 'g'));
+SET "name" = btrim(regexp_replace(
+  translate(
+    "name",
+    U&'\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF',
+    '                   '
+  ),
+  '\s+', ' ', 'g'));
 
 -- 2. 괄호 분해. 아래 목록은 lib/identity.ts 의 LEGACY_POSITIONS 스냅샷이다.
 --    나중에 lib 쪽 목록을 늘려도 이 마이그레이션은 바뀌지 않는다 — 정상이다.
