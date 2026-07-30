@@ -50,7 +50,9 @@ export function JoinForm({ plannerId, defaultName, isEditing = false, onDone }: 
         setError('이미 있는 이름이에요. 다른 이름을 써 주세요.')
         return
       }
+      // 다시 찾아올 수 있게 이 브라우저의 최근 방 목록에 남긴다.
       rememberRoom(plannerId)
+      // 서버가 쿠키로 신원을 알기 때문에 새로 그리면 바뀐 이름이 반영된다.
       router.refresh()
       onDone?.(result.name)
     })

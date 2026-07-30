@@ -29,16 +29,23 @@ export type ClaimCandidate = MyParticipation & { slotCount: number }
 const FALLBACK_NAME = '이름 없음'
 const identitySelect = { id: true, name: true, position: true } as const
 
-/** 표시 값과 신원 키를 한 번에 만든다. 저장 경로가 여기 하나뿐이어야 키가 어긋나지 않는다. */
+/**
+ * 이름·포지션 표시 값과 신원 키를 만든다. 각 쌍이 파생되는 지점을 하나로 유지해야
+ * nameKey/positionKey 가 표시 값과 어긋나지 않는다.
+ */
+function nameFields(name: string) {
+  const clean = normalizeName(name) || FALLBACK_NAME
+  return { name: clean, nameKey: identityKeyOf(clean) }
+}
+
+function positionFields(position: string | null) {
+  const clean = normalizeName(position ?? '') || null
+  return { position: clean, positionKey: identityKeyOf(clean) }
+}
+
+/** 새 참여를 만들 때는 두 쌍을 모두 채운다. */
 function toStored(name: string, position: string | null | undefined) {
-  const cleanName = normalizeName(name) || FALLBACK_NAME
-  const cleanPosition = normalizeName(position ?? '') || null
-  return {
-    name: cleanName,
-    position: cleanPosition,
-    nameKey: identityKeyOf(cleanName),
-    positionKey: identityKeyOf(cleanPosition),
-  }
+  return { ...nameFields(name), ...positionFields(position ?? null) }
 }
 
 const toParticipation = (row: {
@@ -94,6 +101,11 @@ export async function getMyParticipation(plannerId: string): Promise<MyParticipa
  *
  * 남의 이름·포지션과 겹치면 거부한다. 이어받기를 제안하지 않는 이유: 이미 참여
  * 중인 사람에게 이어받기란 두 참여를 합치는 일이고, 그것은 한쪽 응답을 버린다.
+ *
+ * `position` 이 `undefined` 인 것과 `''` 인 것은 다르다. `undefined` 는 "포지션은
+ * 건드리지 마라" — 이름만 바꾸는 호출(현재 유일한 호출부인 JoinForm)이 이 경우다.
+ * `''` 는 "포지션을 지워라" — Task 4 의 칩 해제가 이 경우다. 둘 다 "지운다"로
+ * 뭉뚱그리면 포지션이 있던 참여자가 이름만 바꿔도 포지션과 positionKey 를 잃는다.
  */
 export async function renameParticipation(
   participantId: string,
@@ -103,7 +115,10 @@ export async function renameParticipation(
   try {
     const updated = await prisma.participant.update({
       where: { id: participantId },
-      data: toStored(name, position),
+      data: {
+        ...nameFields(name),
+        ...(position !== undefined ? positionFields(position) : {}),
+      },
       select: identitySelect,
     })
     return { ok: true, value: toParticipation(updated) }
@@ -136,18 +151,25 @@ export async function startParticipation(
 ): Promise<StartOutcome> {
   const stored = toStored(name, position)
 
+  let created: { id: string; name: string; position: string | null } | null = null
   try {
-    const created = await prisma.participant.create({
+    created = await prisma.participant.create({
       data: { plannerId, ...stored },
       select: identitySelect,
     })
-    await writeGuestParticipantId(plannerId, created.id)
-    return { kind: 'created', value: toParticipation(created) }
   } catch (error) {
     if (!isUniqueViolation(error)) {
       console.error('startParticipation failed', error)
       return { kind: 'error', error: '참여하지 못했어요. 잠시 후 다시 시도해 주세요.' }
     }
+  }
+
+  // 쿠키 쓰기는 create 의 P2002 판정 밖에 둔다. 여기서 실패하면 행은 이미
+  // 만들어졌으니 삼키지 않는다 — 삼키면 쿠키 없는 고아 행이 남고, 재시도는
+  // 자기 자신과 needs-claim 으로 부딪힌다.
+  if (created) {
+    await writeGuestParticipantId(plannerId, created.id)
+    return { kind: 'created', value: toParticipation(created) }
   }
 
   const existing = await prisma.participant.findUnique({
