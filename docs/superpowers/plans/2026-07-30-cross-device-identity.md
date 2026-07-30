@@ -1471,6 +1471,16 @@ Props 타입 (`components/planner/ParticipationPanel.tsx` 상단):
     name: string
     position: string | null
   } | null>(null)
+
+  /**
+   * 방금 저장한 값이 있으면 그것을, 없으면 서버가 준 값을 쓴다.
+   *
+   * `savedOverride?.position ?? me.position` 로 쓰면 안 된다. 포지션을 **일부러 비운**
+   * 경우 `savedOverride.position` 이 null 이라 `??` 가 서버의 옛 값으로 흘러가고,
+   * 방금 지운 포지션이 화면에 되살아난다. 그 상태에서 연필을 누르면 지운 값이 폼에
+   * 다시 채워져 저장 시 부활한다 — 객체 유무로 갈라야 한다.
+   */
+  const shown = savedOverride ?? { name: me.name, position: me.position }
 ```
 
 수정 모드 분기:
@@ -1481,8 +1491,8 @@ Props 타입 (`components/planner/ParticipationPanel.tsx` 상단):
       <div className="px-5 py-6">
         <JoinForm
           plannerId={plannerId}
-          defaultName={savedOverride?.name ?? me.name}
-          defaultPosition={savedOverride?.position ?? me.position}
+          defaultName={savedOverride ? savedOverride.name : me.name}
+          defaultPosition={savedOverride ? savedOverride.position : me.position}
           isEditing
           onDone={(saved) => {
             if (saved) setSavedOverride(saved)
@@ -1498,11 +1508,11 @@ Props 타입 (`components/planner/ParticipationPanel.tsx` 상단):
 
 ```tsx
           <span className="truncate">
-            <span className="font-medium">{savedOverride?.name ?? me.name}</span>
-            {(savedOverride?.position ?? me.position) && (
+            <span className="font-medium">{shown.name}</span>
+            {shown.position && (
               <span className="text-muted-foreground">
                 {' · '}
-                {savedOverride?.position ?? me.position}
+                {shown.position}
               </span>
             )}
             <span className="text-muted-foreground"> 님으로 참여 중</span>
