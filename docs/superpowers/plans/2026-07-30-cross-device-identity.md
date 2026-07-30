@@ -365,8 +365,14 @@ git commit -m "feat(identity): 이름·포지션 규칙과 레거시 괄호 분�
 
 ```bash
 npm run db:up
-npx prisma migrate dev --create-only --name add_participant_position
+export LOCAL_DB='postgresql://jam:jam_local_dev@localhost:5432/jam_planner?schema=public'
+DATABASE_URL="$LOCAL_DB" npx prisma migrate dev --create-only --name add_participant_position
 ```
+
+**`--create-only` 는 비대화식으로 돌지 않는다.** 데이터 손실 경고에 확인을 요구하고 이를 우회하는
+플래그가 없다. 대화식 입력이 불가능한 환경이면 마이그레이션 디렉터리를 손으로 만든다 —
+`prisma/migrations/<YYYYMMDDHHMMSS>_add_participant_position/migration.sql` (Prisma 형식의 UTC
+타임스탬프). 결과는 같고, 적용 후 `migrate status` 가 드리프트 없음을 확인해 준다.
 
 Prisma 가 만든 `migration.sql` 은 기존 행 때문에 그대로는 실패한다(`nameKey` 가 NOT NULL). 다음 단계에서 전부 교체한다.
 
@@ -505,8 +511,12 @@ const legacyNames: Record<string, string> = {
 
 - [ ] **Step 5: 로컬 DB 를 최신 마이그레이션까지 맞춘다**
 
-`.env` 의 `DATABASE_URL` 은 원격 Neon 을 가리키므로 **모든 명령에 로컬 오버라이드를 붙인다**
-(위 "절대 규칙" 참조). 로컬 Docker 는 `add_room_messages` 가 아직 적용되지 않은 상태다:
+**`.env` 의 `DATABASE_URL` 은 원격 Neon(실서비스) DB 를 가리킨다. 이 마이그레이션은 행을 삭제하므로
+Neon 에 닿으면 안 된다 — 되돌릴 수 없다.** 모든 Prisma·DB 명령에 아래 로컬 오버라이드를 붙인다.
+`npm run build` 도 쓰지 않는다(`migrate.mjs` 가 `prisma migrate deploy` 를 부른다) — 빌드 검증은
+`npx next build` 를 직접 부른다.
+
+로컬 Docker 는 `add_room_messages` 가 아직 적용되지 않은 상태다:
 
 ```bash
 npm run db:up
