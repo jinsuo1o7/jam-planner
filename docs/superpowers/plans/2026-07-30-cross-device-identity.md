@@ -10,6 +10,18 @@
 
 **설계 문서:** `docs/superpowers/specs/2026-07-30-cross-device-identity-design.md`
 
+## 절대 규칙 — DB 는 로컬만 쓴다
+
+**`.env` 의 `DATABASE_URL` 은 원격 Neon(실서비스) DB 를 가리킨다.** 이 계획의 마이그레이션은 행을
+삭제하므로 Neon 에 닿으면 안 된다. 되돌릴 수 없다.
+
+- 모든 Prisma·DB 명령에 로컬 오버라이드를 붙인다:
+  `DATABASE_URL='postgresql://jam:jam_local_dev@localhost:5432/jam_planner?schema=public'`
+- **`npm run build` 는 쓰지 않는다.** 그 스크립트는 `node scripts/migrate.mjs && next build` 이고
+  `migrate.mjs` 는 `prisma migrate deploy` 다 — 빌드만 돌려도 마이그레이션이 적용된다.
+  이 계획의 모든 빌드 검증은 `npx next build` 를 직접 부른다.
+- Neon 적용은 이 계획의 범위가 아니다. 로컬 검증이 끝난 뒤 백업을 뜨고 따로 결정한다.
+
 ## Global Constraints
 
 - **Next.js 16 규칙** — `params`/`searchParams` 는 Promise 이므로 반드시 `await`. `AGENTS.md` 지시대로 애매하면 `node_modules/next/dist/docs/` 를 먼저 읽는다.
@@ -20,7 +32,7 @@
 - **포지션 미입력** = `position` 이 `NULL`, `positionKey` 가 `''`. 방마다 하나만 존재할 수 있다.
 - **한국어 UI 문구** — 기존 톤을 따른다: 반말 아님, "~해요/~예요", 오류는 다음 행동을 알려준다.
 - **커밋 메시지** 는 한국어, `feat:`/`fix:`/`docs:`/`refactor:` 접두어. 본문에 "왜"를 적는다.
-- **검증 명령** — `npm run typecheck`, `npm run lint`, `npm run build`, `npx vitest run`.
+- **검증 명령** — `npm run typecheck`, `npm run lint`, `npx next build`, `npx vitest run`.
 
 ## File Structure
 
@@ -491,24 +503,99 @@ const legacyNames: Record<string, string> = {
 시드는 **마이그레이션 이후** 상태의 DB 에 쓰므로 `nameKey`/`positionKey` 를 직접 채워야 한다
 (제약이 이미 걸려 있다). `availability`/`song`/`vote` 생성 코드는 그대로 둔다.
 
-- [ ] **Step 5: 마이그레이션 적용과 검증**
+- [ ] **Step 5: 로컬 DB 를 최신 마이그레이션까지 맞춘다**
+
+`.env` 의 `DATABASE_URL` 은 원격 Neon 을 가리키므로 **모든 명령에 로컬 오버라이드를 붙인다**
+(위 "절대 규칙" 참조). 로컬 Docker 는 `add_room_messages` 가 아직 적용되지 않은 상태다:
 
 ```bash
-npx prisma migrate dev
-npm run db:seed
+npm run db:up
+export LOCAL_DB='postgresql://jam:jam_local_dev@localhost:5432/jam_planner?schema=public'
+DATABASE_URL="$LOCAL_DB" npx prisma migrate deploy
+DATABASE_URL="$LOCAL_DB" npx prisma migrate status
 ```
 
-Expected: 마이그레이션이 에러 없이 적용되고, 시드가 유일 제약 위반 없이 끝난다.
+Expected: `add_room_messages` 까지 적용되고, 새로 만든 `add_participant_position` 만 pending 으로 남는다.
 
-- [ ] **Step 6: 분해 결과를 직접 확인**
+- [ ] **Step 6: 악조건 데이터를 심고 마이그레이션을 실제로 돌린다**
 
-시드는 마이그레이션 **후에** 돌기 때문에 5단계만으로는 2단계 SQL 이 실제로 검증되지 않는다.
-마이그레이션 직전 상태를 되돌리는 대신, **분해 표현식만 떼어내 값으로 검증한다.** 테이블을
-읽지 않으므로 데이터를 건드리지 않는다.
+**이 단계가 이 태스크의 핵심 검증이다.** 로컬 DB 에는 괄호 이름도 중복 행도 없어서, 그냥 적용하면
+SQL 문법만 확인되고 분해·삭제 경로는 한 줄도 실행되지 않는다. 마이그레이션 **전에** 두 경로를
+자극하는 행을 직접 심는다.
+
+`Participant` 는 아직 `nameKey` 컬럼이 없는 상태(마이그레이션 pending)이므로 이름만 넣으면 된다.
+실행 중인 방 하나의 `plannerId` 를 잡아 쓴다:
 
 ```bash
-docker compose exec -T db psql -U jam -d jam_planner
+DATABASE_URL="$LOCAL_DB" npx prisma migrate deploy   # 아직 돌리지 않는다 — 아래 fixture 먼저
 ```
+
+```sql
+-- fixture: 분해 경로와 삭제 경로를 모두 자극한다
+-- (psql 로 접속: docker compose exec -T db psql -U jam -d jam_planner)
+WITH p AS (SELECT id FROM "Planner" LIMIT 1)
+INSERT INTO "Participant" (id, "plannerId", name, "createdAt", "updatedAt")
+SELECT v.id, p.id, v.name, v.created, v.created
+FROM p, (VALUES
+  -- 분해된다
+  ('fx-split-1',  '레거시(기타)',   TIMESTAMPTZ '2026-07-01 10:00+09'),
+  -- 분해되지 않는다 (별칭 아님)
+  ('fx-keep-1',   '레거시(대타)',   TIMESTAMPTZ '2026-07-01 10:01+09'),
+  -- 분해 후 (레거시2, 기타) 로 충돌하는 두 행 → 하나만 남아야 한다
+  ('fx-dup-few',  '레거시2(기타)',  TIMESTAMPTZ '2026-07-01 10:02+09'),
+  ('fx-dup-many', '레거시2 (기타)', TIMESTAMPTZ '2026-07-01 10:03+09'),
+  -- U+00A0 이 섞인 이름 → translate 없이는 키가 어긋난다
+  ('fx-nbsp',     E'레거시3 기타',  TIMESTAMPTZ '2026-07-01 10:04+09')
+) AS v(id, name, created);
+
+-- fx-dup-many 에 응답을 더 많이 준다. 나중에 만들어졌지만 이 행이 살아남아야 한다.
+INSERT INTO "Availability" (id, "participantId", "plannerId", "slotStart")
+SELECT 'av-many-' || g, 'fx-dup-many', (SELECT "plannerId" FROM "Participant" WHERE id='fx-dup-many'),
+       TIMESTAMPTZ '2026-08-03 18:00+09' + (g || ' hours')::interval
+FROM generate_series(1, 5) g;
+
+INSERT INTO "Availability" (id, "participantId", "plannerId", "slotStart")
+SELECT 'av-few-1', 'fx-dup-few', (SELECT "plannerId" FROM "Participant" WHERE id='fx-dup-few'),
+       TIMESTAMPTZ '2026-08-04 18:00+09';
+```
+
+이제 마이그레이션을 적용한다:
+
+```bash
+DATABASE_URL="$LOCAL_DB" npx prisma migrate dev
+```
+
+결과를 확인한다:
+
+```sql
+SELECT id, name, "position", "nameKey", "positionKey",
+       (SELECT count(*) FROM "Availability" a WHERE a."participantId" = p.id) AS slots
+FROM "Participant" p WHERE id LIKE 'fx-%' ORDER BY id;
+```
+
+Expected — 정확히 4행이 남는다:
+
+| id | name | position | nameKey | positionKey | slots |
+| --- | --- | --- | --- | --- | --- |
+| `fx-dup-many` | `레거시2` | `기타` | `레거시2` | `기타` | 5 |
+| `fx-keep-1` | `레거시(대타)` | `NULL` | `레거시(대타)` | `` | 0 |
+| `fx-nbsp` | `레거시3 기타` | `NULL` | `레거시3 기타` | `` | 0 |
+| `fx-split-1` | `레거시` | `기타` | `레거시` | `기타` | 0 |
+
+확인 포인트 네 가지. 하나라도 어긋나면 **멈추고 보고한다**:
+1. `fx-dup-few` 가 **사라졌다**. 응답이 1개뿐이라 5개인 `fx-dup-many` 에게 밀렸다 —
+   나중에 만들어진 행이 살아남았다는 것이 `ORDER BY` 가 `createdAt` 이 아니라 응답 수를
+   먼저 본다는 증거다
+2. `fx-dup-many` 의 `slots` 가 여전히 **5** 다 (살아남은 쪽의 응답이 보존됐다)
+3. `fx-nbsp` 의 `name` 과 `nameKey` 에서 U+00A0 이 **일반 공백으로 바뀌었다.**
+   `SELECT "nameKey" ~ E' ' FROM "Participant" WHERE id='fx-nbsp';` 가 `f` 여야 한다
+4. `fx-keep-1` 은 손대지 않았다
+
+검증이 끝나면 fixture 를 지운다: `DELETE FROM "Participant" WHERE id LIKE 'fx-%';`
+
+- [ ] **Step 7: 표현식 단위 대조**
+
+`lib/identity.ts` 와 판정이 같은지 값으로 한 번 더 본다. 테이블을 읽지 않는다.
 
 ```sql
 -- 분해 규칙이 lib/identity.ts 와 같은 결과를 내는지
@@ -546,22 +633,6 @@ Expected:
 
 Task 1 의 `splitLegacyName` 테스트와 같은 판정이 나오는지 대조한다. 어긋나면 SQL 정규식을 고친다.
 
-- [ ] **Step 7: 중복 삭제가 응답 많은 행을 남기는지 확인**
-
-적용된 DB 에 중복을 만들 수는 없다(제약). 4단계 SQL 의 `ORDER BY` 만 따로 확인한다:
-
-```sql
-SELECT p."name", p."nameKey", p."positionKey",
-       (SELECT count(*) FROM "Availability" a WHERE a."participantId" = p.id) AS slots,
-       row_number() OVER (
-         PARTITION BY p."plannerId", p."nameKey", p."positionKey"
-         ORDER BY (SELECT count(*) FROM "Availability" a WHERE a."participantId" = p.id) DESC,
-                  p."createdAt" ASC, p.id ASC) AS rn
-FROM "Participant" p ORDER BY slots DESC;
-```
-
-Expected: 모든 행의 `rn` 이 1 이다(중복이 없으므로). 쿼리가 문법 오류 없이 돌면 4단계 SQL 도 유효하다.
-
 - [ ] **Step 8: `ensureParticipation` 에 상기보를 넣어 빌드를 초록으로 유지**
 
 `npx prisma generate` 를 돌리면 `lib/participant.ts` 의 `participant.create` 가 `nameKey`/`positionKey`
@@ -583,7 +654,7 @@ Expected: 모든 행의 `rn` 이 1 이다(중복이 없으므로). 쿼리가 문
 파일 상단에 `import { identityKeyOf } from '@/lib/identity'` 를 추가한다. `normalizeName` 은
 아직 이 파일에 남겨 둔다 (Task 3 에서 `lib/identity.ts` 로 옮긴다).
 
-Run: `npx prisma generate && npm run typecheck && npm run lint && npm run build`
+Run: `npx prisma generate && npm run typecheck && npm run lint && npx next build`
 Expected: 네 명령 모두 성공
 
 - [ ] **Step 9: 커밋**
@@ -1016,7 +1087,7 @@ Expected: 아무것도 안 나온다.
 
 - [ ] **Step 6: 타입·린트·빌드 확인**
 
-Run: `npm run typecheck && npm run lint && npm run build`
+Run: `npm run typecheck && npm run lint && npx next build`
 Expected: 세 명령 모두 성공
 
 - [ ] **Step 7: 브라우저로 회귀 확인**
@@ -1431,7 +1502,7 @@ Props 타입 (`components/planner/ParticipationPanel.tsx` 상단):
 
 - [ ] **Step 5: 타입·린트·빌드 확인**
 
-Run: `npm run typecheck && npm run lint && npm run build`
+Run: `npm run typecheck && npm run lint && npx next build`
 Expected: 세 명령 모두 성공
 
 - [ ] **Step 6: 브라우저로 확인**
@@ -1665,7 +1736,7 @@ import { getMyAvailability, getPlannerSummary, listParticipants } from '@/lib/qu
 
 - [ ] **Step 5: 타입·린트·빌드 확인**
 
-Run: `npm run typecheck && npm run lint && npm run build`
+Run: `npm run typecheck && npm run lint && npx next build`
 Expected: 세 명령 모두 성공
 
 - [ ] **Step 6: 핵심 경로를 브라우저로 확인**
@@ -1850,7 +1921,7 @@ const positions: Record<string, string> = {
 
 - [ ] **Step 6: 타입·린트·빌드·테스트 확인**
 
-Run: `npm run typecheck && npm run lint && npx vitest run && npm run build`
+Run: `npm run typecheck && npm run lint && npx vitest run && npx next build`
 Expected: 모두 성공
 
 - [ ] **Step 7: 브라우저로 표시 확인**
@@ -1883,7 +1954,7 @@ UI 가 신경 쓰는 곳에는 구조를, 신경 쓰지 않는 곳에는 문자�
 
 ## 마지막 확인 (모든 태스크 후)
 
-- [ ] `npm run typecheck && npm run lint && npx vitest run && npm run build` 전부 통과
+- [ ] `npm run typecheck && npm run lint && npx vitest run && npx next build` 전부 통과
 - [ ] `git log --oneline` 에 Task 1~6 커밋 6개가 있다
 - [ ] 설계 문서 8절의 시나리오 9개를 순서대로 확인한다. Task 별 확인에서 빠진 것:
   - **이름 충돌** — 참여 중에 이름·포지션을 방의 다른 사람과 같게 바꾸면 "그 이름과 포지션은 이미 다른 분이 쓰고 있어요"
