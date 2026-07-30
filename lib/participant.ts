@@ -2,6 +2,7 @@ import 'server-only'
 
 import { prisma } from '@/lib/db'
 import { readAdminKey, readGuestParticipantId, writeGuestParticipantId } from '@/lib/guest'
+import { identityKeyOf } from '@/lib/identity'
 
 /**
  * 권한 확인을 한곳에 모은다 (노로그인 버전).
@@ -84,7 +85,9 @@ export async function ensureParticipation(
     }
 
     const created = await prisma.participant.create({
-      data: { plannerId, name },
+      // Task 3 에서 이 함수는 startParticipation 으로 대체된다. 여기서는 새 컬럼을
+      // 채워 빌드를 초록으로 유지하는 것만 한다.
+      data: { plannerId, name, nameKey: identityKeyOf(name), positionKey: '' },
       select: { id: true, name: true },
     })
     await writeGuestParticipantId(plannerId, created.id)
