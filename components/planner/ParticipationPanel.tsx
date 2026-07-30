@@ -29,7 +29,7 @@ type Props = {
   grid: GridSpecDTO
   closed: boolean
   /** 이 방에서의 나. 아직 참여하지 않았으면 null */
-  me: { participantId: string; name: string } | null
+  me: { participantId: string; name: string; position: string | null } | null
   /** 서버에서 복원한 내 선택 (로그인 덕분에 첫 렌더부터 채워진다) */
   initialSlots: string[]
 }
@@ -83,7 +83,11 @@ export function ParticipationPanel({
      시간표가 화면보다 클 때만 "이동"이 필요해진다. */
   const [paintMode, setPaintMode] = useState(true)
   const [editingName, setEditingName] = useState(false)
-  const [nameOverride, setNameOverride] = useState<string | null>(null)
+  /** RSC 갱신이 도착하기 전에 화면을 먼저 맞추는 데 쓴다. */
+  const [savedOverride, setSavedOverride] = useState<{
+    name: string
+    position: string | null
+  } | null>(null)
 
   const save = useCallback(
     async (value: Set<string>) => {
@@ -147,11 +151,11 @@ export function ParticipationPanel({
       <div className="px-5 py-6">
         <JoinForm
           plannerId={plannerId}
-          defaultName={nameOverride ?? me.name}
+          defaultName={savedOverride?.name ?? me.name}
+          defaultPosition={savedOverride?.position ?? me.position}
           isEditing
-          onDone={(savedName) => {
-            // RSC 갱신이 도착하기 전에 화면을 먼저 맞춘다
-            if (savedName) setNameOverride(savedName)
+          onDone={(saved) => {
+            if (saved) setSavedOverride(saved)
             setEditingName(false)
           }}
         />
@@ -170,7 +174,13 @@ export function ParticipationPanel({
           className="flex min-w-0 items-center gap-1 text-sm disabled:opacity-100"
         >
           <span className="truncate">
-            <span className="font-medium">{nameOverride ?? me.name}</span>
+            <span className="font-medium">{savedOverride?.name ?? me.name}</span>
+            {(savedOverride?.position ?? me.position) && (
+              <span className="text-muted-foreground">
+                {' · '}
+                {savedOverride?.position ?? me.position}
+              </span>
+            )}
             <span className="text-muted-foreground"> 님으로 참여 중</span>
           </span>
           {!closed && <Pencil className="size-3.5 shrink-0 text-muted-foreground" />}

@@ -36,7 +36,7 @@ export default async function ParticipatePage({ params }: Props) {
         plannerId={planner.id}
         grid={planner.grid}
         closed={planner.closedAt !== null}
-        me={me ? { participantId: me.participantId, name: me.name } : null}
+        me={me}
         initialSlots={mySlots}
       />
     </>
