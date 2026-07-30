@@ -20,6 +20,17 @@
 - **`npm run build` 는 쓰지 않는다.** 그 스크립트는 `node scripts/migrate.mjs && next build` 이고
   `migrate.mjs` 는 `prisma migrate deploy` 다 — 빌드만 돌려도 마이그레이션이 적용된다.
   이 계획의 모든 빌드 검증은 `npx next build` 를 직접 부른다.
+- **`next dev` 서버도 마찬가지다.** 이미 떠 있는 dev 서버를 재사용하지 말 것 — 오버라이드 없이
+  시작된 서버는 Neon 에 붙어 있고, 화면에서 방을 하나 만들면 그대로 실서비스에 행이 생긴다.
+  (실제로 이 계획을 진행하다 Task 3 에서 프로덕션에 테스트 방이 만들어졌다.)
+  반드시 아래처럼 띄우고, **띄운 뒤 어느 DB 를 보는지 확인한다**:
+  ```bash
+  DATABASE_URL="$LOCAL_DB" npm run dev
+  # 로컬에만 있는 시드 방이 보이면 로컬이다. 200 이어야 한다.
+  curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3001/planner/demo-jam01
+  ```
+  Next 는 이미 `process.env` 에 있는 값을 `.env` 로 덮지 않으므로 인라인 오버라이드가 이긴다.
+  그래도 추측하지 말고 위 확인을 거친다.
 - Neon 적용은 이 계획의 범위가 아니다. 로컬 검증이 끝난 뒤 백업을 뜨고 따로 결정한다.
 
 ## Global Constraints
