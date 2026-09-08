@@ -173,7 +173,7 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite }: Props)
                   )}
                 </p>
                 <p className="truncate text-sm text-muted-foreground">
-                  {/* {song.artist ?? '아티스트 미정'} */}
+                  {song.artist ?? '아티스트 미정'}
                   {song.proposer && (
                     <>
                       <span className="mx-1.5 text-border">·</span>
