@@ -154,6 +154,7 @@ export function JoinForm({
           maxLength={20}
           autoComplete="off"
           enterKeyHint="done"
+          disabled={isPending}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'display-name-error' : undefined}
         />

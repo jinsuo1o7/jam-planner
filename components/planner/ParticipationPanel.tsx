@@ -146,13 +146,22 @@ export function ParticipationPanel({
     )
   }
 
+  /**
+   * 방금 저장한 값이 있으면 그것을, 없으면 서버가 준 값을 쓴다.
+   *
+   * `savedOverride?.position ?? me.position` 로 쓰면 안 된다. 포지션을 일부러 비운 경우
+   * savedOverride.position 이 null 이라 ?? 가 서버의 옛 값으로 흘러가고, 방금 지운
+   * 포지션이 되살아난다. 있고 없고(존재 여부)로 판단해야지 값의 참/거짓으로 판단하면 안 된다.
+   */
+  const shown = savedOverride ?? { name: me.name, position: me.position }
+
   if (editingName) {
     return (
       <div className="px-5 py-6">
         <JoinForm
           plannerId={plannerId}
-          defaultName={savedOverride?.name ?? me.name}
-          defaultPosition={savedOverride?.position ?? me.position}
+          defaultName={shown.name}
+          defaultPosition={shown.position}
           isEditing
           onDone={(saved) => {
             if (saved) setSavedOverride(saved)
@@ -174,11 +183,11 @@ export function ParticipationPanel({
           className="flex min-w-0 items-center gap-1 text-sm disabled:opacity-100"
         >
           <span className="truncate">
-            <span className="font-medium">{savedOverride?.name ?? me.name}</span>
-            {(savedOverride?.position ?? me.position) && (
+            <span className="font-medium">{shown.name}</span>
+            {shown.position && (
               <span className="text-muted-foreground">
                 {' · '}
-                {savedOverride?.position ?? me.position}
+                {shown.position}
               </span>
             )}
             <span className="text-muted-foreground"> 님으로 참여 중</span>

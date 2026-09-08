@@ -36,9 +36,12 @@ export function PositionPicker({ value, onChange, disabled }: Props) {
             disabled={disabled}
             aria-pressed={!custom && value === chip}
             onClick={() => {
+              // 이미 칩 모드에서 같은 칩이 선택된 상태일 때만 해제한다 — 포지션은 선택
+              // 항목이다. 직접 입력 모드에서 넘어오는 탭은 입력해 둔 글자가 우연히 칩과
+              // 같아도 항상 "선택"이어야 한다. custom 을 먼저 꺼 버리면 이 판단이 어긋난다.
+              const alreadySelected = !custom && value === chip
               setCustom(false)
-              // 같은 칩을 다시 누르면 해제한다 — 포지션은 선택 항목이다.
-              onChange(value === chip ? '' : chip)
+              onChange(alreadySelected ? '' : chip)
             }}
             className={cn(
               'h-10 rounded-full border px-3.5 text-sm transition-colors',
@@ -55,6 +58,9 @@ export function PositionPicker({ value, onChange, disabled }: Props) {
           disabled={disabled}
           aria-pressed={custom}
           onClick={() => {
+            // 이미 직접 입력 모드면 아무 것도 하지 않는다 — 입력해 둔 글자가 우연히
+            // 칩 라벨과 같다고 해서 다시 눌렀을 때 지워지면 안 된다.
+            if (custom) return
             setCustom(true)
             // 칩으로 고른 값이 남아 있으면 지우고 시작한다.
             if (isChip) onChange('')
