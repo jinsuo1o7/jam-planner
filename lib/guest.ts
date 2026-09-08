@@ -16,8 +16,14 @@ import { cookies } from 'next/headers'
 
 const GUEST = 'jam_guest'
 const ADMIN = 'jam_admin'
+const CLAIM = 'jam_claim'
 /** 1년. 브라우저를 지우지 않는 한 계속 이어서 수정할 수 있다. */
 const MAX_AGE = 60 * 60 * 24 * 365
+/**
+ * 10분. 되묻기 화면에서 결정하기에 넉넉하고, 방치된 제안이 오래 남지 않는다.
+ * 신원 쿠키와 달리 짧게 두는 이유는 이 값이 "남의 참여를 가져올 수 있는 표"이기 때문이다.
+ */
+const CLAIM_MAX_AGE = 60 * 10
 
 const scope = (plannerId: string) => `/planner/${plannerId}`
 
@@ -41,6 +47,37 @@ export async function writeGuestParticipantId(plannerId: string, participantId: 
 export async function clearGuestParticipantId(plannerId: string) {
   const store = await cookies()
   store.set(GUEST, '', { path: scope(plannerId), maxAge: 0 })
+}
+
+/**
+ * 이어받기 제안을 이 기기에 심는다.
+ *
+ * 이름·포지션이 이미 있어 되묻는 순간에만 서버가 심는다. 이 쿠키가 "이 사람은
+ * 그 이름과 포지션을 실제로 입력했다"는 유일한 근거이므로, 이어받기는 클라이언트가
+ * 보내는 participantId 를 받지 않고 이 값만 쓴다. 목록에서 남의 id 를 주워 와도
+ * 통하지 않게 하려는 것이다.
+ */
+export async function writeClaimOffer(plannerId: string, participantId: string) {
+  const store = await cookies()
+  store.set(CLAIM, participantId, {
+    path: scope(plannerId),
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: CLAIM_MAX_AGE,
+    secure: process.env.NODE_ENV === 'production',
+  })
+}
+
+export async function readClaimOffer(plannerId: string): Promise<string | null> {
+  const store = await cookies()
+  void plannerId // 경로 스코프 덕분에 다른 방의 제안은 애초에 실려오지 않는다
+  return store.get(CLAIM)?.value ?? null
+}
+
+/** 한 번 쓰고 지운다. 남겨두면 만료까지 다시 쓸 수 있는 표가 된다. */
+export async function clearClaimOffer(plannerId: string) {
+  const store = await cookies()
+  store.set(CLAIM, '', { path: scope(plannerId), maxAge: 0 })
 }
 
 export async function readAdminKey(plannerId: string): Promise<string | null> {

@@ -23,9 +23,13 @@ type Props = {
   onDone?: (saved?: Saved) => void
 }
 
-/** 되묻기 상태. 이름·포지션이 이미 있을 때 무엇을 이어받는지 보여준다. */
+/**
+ * 되묻기 상태. 이름·포지션이 이미 있을 때 무엇을 이어받는지 보여준다.
+ *
+ * 대상 id 를 담지 않는다 — 서버가 되묻는 순간 쿠키에 적어 두므로 화면은 무엇을
+ * 이어받는지 보여주기만 하면 된다.
+ */
 type PendingClaim = {
-  participantId: string
   name: string
   position: string | null
   slotCount: number
@@ -78,13 +82,10 @@ export function JoinForm({
     })
   }
 
-  function claim(candidate: PendingClaim) {
+  function claim() {
     setError(null)
     startTransition(async () => {
-      const result = await claimParticipation({
-        plannerId,
-        participantId: candidate.participantId,
-      })
+      const result = await claimParticipation({ plannerId })
       if (result.status === 'error') {
         setPending(null)
         setError(result.error)
@@ -121,7 +122,7 @@ export function JoinForm({
             size="lg"
             className="h-12 flex-1"
             disabled={isPending}
-            onClick={() => claim(pending)}
+            onClick={() => claim()}
           >
             {isPending && <LoaderCircle className="animate-spin" />}
             이어서 하기

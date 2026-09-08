@@ -61,19 +61,22 @@ export async function joinPlanner(input: unknown): Promise<JoinResult> {
 /**
  * 다른 기기에서 기존 참여를 이어받는다.
  *
- * 쿠키를 요구하지 않는다. 마감된 방에서는 거부한다 — 마감 후에는 새 참여도 막고
- * 있는데 이어받기만 열어 두면 앞뒤가 맞지 않고, 결과 화면은 참여 없이도 볼 수 있어
- * 잃는 것도 없다.
+ * 신원 쿠키는 요구하지 않지만, 되묻기 단계에서 서버가 심은 이어받기 제안 쿠키는
+ * 반드시 있어야 한다. 이어받을 대상을 클라이언트가 지정하지 못하게 하려는 것이다 —
+ * 지정할 수 있으면 화면에 실려 나간 남의 id 로 아무나 둔갑할 수 있다.
+ *
+ * 마감된 방에서는 거부한다 — 마감 후에는 새 참여도 막고 있는데 이어받기만 열어 두면
+ * 앞뒤가 맞지 않고, 결과 화면은 참여 없이도 볼 수 있어 잃는 것도 없다.
  */
 export async function claimParticipation(input: unknown): Promise<ClaimResult> {
   const parsed = claimParticipationSchema.safeParse(input)
   if (!parsed.success) return { status: 'error', error: '참여 정보를 찾을 수 없어요' }
-  const { plannerId, participantId } = parsed.data
+  const { plannerId } = parsed.data
 
   const open = await requireOpenPlanner(plannerId)
   if (!open.ok) return { status: 'error', error: open.error }
 
-  const adopted = await adoptParticipation(plannerId, participantId)
+  const adopted = await adoptParticipation(plannerId)
   if (!adopted.ok) return { status: 'error', error: adopted.error }
 
   revalidatePath(`/planner/${plannerId}`)

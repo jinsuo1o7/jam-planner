@@ -29,7 +29,16 @@ export default async function ManagePage({ params }: Props) {
   const planner = await getPlannerSummary(id)
   if (!planner) notFound()
 
-  const [participants, canManage] = await Promise.all([listParticipantNames(id), canManagePlanner(id)])
+  /*
+   * 권한을 먼저 판정하고, 관리자일 때만 명단을 읽는다.
+   *
+   * ManagePanel 은 canManage 가 false 면 명단을 그리지 않지만, 그리지 않는 것과
+   * 보내지 않는 것은 다르다 — 클라이언트 컴포넌트의 props 는 렌더 여부와 무관하게
+   * 직렬화되어 브라우저로 간다. 예전에는 권한 없는 방문자에게도 전원의 participantId
+   * 가 페이로드로 나갔고, 그 값은 신원 쿠키의 값 그 자체다.
+   */
+  const canManage = await canManagePlanner(id)
+  const participants = canManage ? await listParticipantNames(id) : []
 
   return (
     <div className="flex flex-1 flex-col">

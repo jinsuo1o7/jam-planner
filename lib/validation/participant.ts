@@ -23,7 +23,12 @@ export const joinPlannerSchema = z.object({
  * 그 방의 참여자를 지목했다" 두 가지이고, 링크가 이미 유일한 문턱인 현재 구조와
  * 보안 수준이 같다.
  */
+/**
+ * 이어받기 입력.
+ *
+ * 대상(participantId)을 받지 않는다 — 클라이언트가 대상을 고를 수 있으면 남의 id 를
+ * 주워 온 사람도 이어받을 수 있다. 대상은 되묻기 때 심어 둔 쿠키로만 정한다.
+ */
 export const claimParticipationSchema = z.object({
   plannerId: z.string().min(1),
-  participantId: z.string().min(1),
 })
