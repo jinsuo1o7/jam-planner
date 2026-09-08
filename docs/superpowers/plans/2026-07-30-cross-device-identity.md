@@ -55,7 +55,7 @@
 | `lib/identity.test.ts` | 위 규칙의 단위 테스트 |
 | `prisma/migrations/<ts>_add_participant_position/migration.sql` | 컬럼 추가 → 괄호 분해 → 키 계산 → 중복 삭제 → 유일 제약 |
 | `components/planner/PositionPicker.tsx` | 포지션 칩 + 직접 입력. `JoinForm` 이 커지는 것을 막는다 |
-| `components/planner/ClaimList.tsx` | 이어받기 칩 목록 |
+| ~~`components/planner/ClaimList.tsx`~~ | ~~이어받기 칩 목록~~ — **Task 5 폐기로 만들지 않는다** |
 | `vitest.config.ts` | `@/` 별칭만 설정 |
 
 **수정**
@@ -66,15 +66,15 @@
 | `lib/participant.ts` | `ensureParticipation` → `renameParticipation`/`startParticipation`/`adoptParticipation`. `normalizeName` 은 `lib/identity.ts` 로 이동 |
 | `lib/actions/participant.ts` | `JoinResult` 를 `status` 3갈래로, `claimParticipation` 액션 추가 |
 | `lib/validation/participant.ts` | `position` 필드, `claimParticipationSchema` |
-| `lib/queries/planner.ts` | `listParticipantNames` → `listParticipants`(+position), 죽은 `findParticipant` 삭제 |
+| `lib/queries/planner.ts` | ~~`listParticipantNames` → `listParticipants`(+position)~~ — Task 5 폐기로 개명하지 않는다. 관리 화면 전용이 되었고 호출부가 권한을 먼저 판정한다. 죽은 `findParticipant` 삭제는 유효 |
 | `lib/queries/availability.ts` | `ResultData.participants` 에 `position` |
 | `lib/queries/song.ts` / `message.ts` | `proposer`/`author` 를 `participantLabel` 로 |
 | `components/planner/JoinForm.tsx` | 포지션 입력, `needs-claim` 되묻기, 이름 칸 설명 수정 |
-| `components/planner/ParticipationPanel.tsx` | `ClaimList` 배치, position 전달 |
+| `components/planner/ParticipationPanel.tsx` | ~~`ClaimList` 배치~~(Task 5 폐기), position 전달 |
 | `components/planner/ManagePanel.tsx` | 명단에 포지션 |
 | `components/schedule/SlotDetail.tsx` | 결과 칩에 포지션 |
 | `app/planner/[id]/(board)/page.tsx` | 이어받기 목록 조회, position 전달 |
-| `app/planner/[id]/manage/page.tsx` | `listParticipants` 로 import 변경 |
+| `app/planner/[id]/manage/page.tsx` | 권한을 먼저 판정하고 관리자일 때만 명단을 조회한다 (비관리자에게도 명단이 RSC 페이로드로 나가던 것을 막음) |
 | `prisma/seed.mts` | 포지션 부여 + 마이그레이션 검증용 레거시 이름 |
 | `package.json` | `vitest` devDependency, `test` 스크립트 |
 
@@ -1519,7 +1519,7 @@ Props 타입 (`components/planner/ParticipationPanel.tsx` 상단):
           </span>
 ```
 
-미참여 분기의 `<JoinForm plannerId={plannerId} defaultName="" />` 는 그대로 둔다 (Task 5 에서 `ClaimList` 와 함께 다시 손댄다).
+미참여 분기의 `<JoinForm plannerId={plannerId} defaultName="" />` 는 그대로 둔다. (원래는 Task 5 에서 `ClaimList` 와 함께 다시 손댈 예정이었으나 Task 5 를 폐기했으므로 이 형태가 최종이다 — 다른 기기에서는 같은 이름·포지션을 입력해 되묻기를 통과한다.)
 
 - [ ] **Step 4: 보드 페이지에서 position 전달**
 
@@ -1568,40 +1568,54 @@ needs-claim 되묻기는 보안이 아니라 동명이인 사고 방지와 납�
 
 ---
 
-### Task 5: 이어받기 칩 목록 (`ClaimList`)
+### ~~Task 5: 이어받기 칩 목록 (`ClaimList`)~~ — 폐기
 
-이 기능의 핵심. 다른 기기에서는 이름을 다시 입력하지 않는다.
+**이 태스크는 구현하지 않는다.** 신원 도용 경로라서 폐기했다.
 
-> **⛔ 아래 설계는 그대로 구현하면 안 된다 — 신원 도용 경로다.**
->
-> Task 3 을 푸시한 뒤 드러난 사실: 신원 쿠키(`jam_guest`)의 값이 `participantId`
-> **그 자체**다. 그래서 participantId 가 화면으로 나가는 순간 그것은 표시용 식별자가
-> 아니라 **자격 증명**이 된다. 아래 `listParticipants` 는 방문자 누구에게나 전원의
-> id 를 내려보내고, `ClaimList` 는 거기에 "그 사람이 되기" 버튼을 붙인다.
->
-> 실제로 같은 구멍이 세 곳에 있었고 모두 막았다:
-> 1. `getResultData` → 결과 화면과 **인증 없는 공개 API** `/api/planners/[id]/summary`
-> 2. `ManagePanel` 의 `participants` prop → 관리자가 아니어도 RSC 페이로드로 직렬화
-> 3. `claimParticipation` 이 클라이언트가 지정한 participantId 를 그대로 수용
->
-> 지금 규칙은 이렇다:
-> - **participantId 는 참여하지 않은 사람에게 절대 내보내지 않는다.** 표시에 필요한
->   것은 이름과 포지션이고, 슬롯 참조는 명단 인덱스로 한다.
-> - **이어받기 대상은 클라이언트가 고르지 못한다.** 되묻기(`needs-claim`)를 통과한
->   기기에만 서버가 `jam_claim` 쿠키(10분)를 심고, `claimParticipation` 은 그 쿠키만
->   근거로 쓴다.
->
-> **미결 — 진행 전 결정 필요.** 위 규칙 아래에서는 "이름을 다시 입력하지 않는다"는
-> 이 태스크의 전제가 성립하지 않는다. 이름 없이 고를 수 있는 칩 목록은 곧 링크를 가진
-> 누구나 한 번의 탭으로 남이 될 수 있다는 뜻이기 때문이다(id 대신 이름을 키로 삼아도
-> 이름은 결과 화면에 이미 공개된다). 선택지:
-> - (가) 이름 재입력을 유지하고 칩 목록을 버린다 — 지금 구현된 되묻기 흐름 그대로.
-> - (나) 칩은 이름만 보여주고 탭하면 되묻기 흐름을 태운다 — 타이핑은 줄지만 사칭
->   난이도도 같이 줄어든다.
-> - (다) 이어받기에 방 공유 링크와 별개인 비밀(방 암구호 등)을 요구한다 — 노로그인
->   원칙을 유지하면서 자격을 만든다. 설계·UI 추가 필요.
->
-> 아래 원문은 결정 전까지 참고용으로만 남긴다.
+Task 3 을 푸시한 뒤 드러난 사실: 신원 쿠키(`jam_guest`)의 값이 `participantId`
+**그 자체**다. 그래서 participantId 가 화면으로 나가는 순간 그것은 표시용 식별자가
+아니라 **자격 증명**이 된다. 아래 설계의 `listParticipants` 는 방문자 누구에게나
+전원의 id 를 내려보내고, `ClaimList` 는 거기에 "그 사람이 되기" 버튼을 붙인다.
+
+같은 구멍이 이미 세 곳에 있었고 `fix(security)` 커밋에서 모두 막았다:
+
+1. `getResultData` → 결과 화면과 **인증 없는 공개 API** `/api/planners/[id]/summary`
+2. `ManagePanel` 의 `participants` prop → 관리자가 아니어도 RSC 페이로드로 직렬화
+   (그리지 않는 것과 보내지 않는 것은 다르다)
+3. `claimParticipation` 이 클라이언트가 지정한 participantId 를 그대로 수용
+
+그래서 지금 규칙은 이렇다:
+
+- **participantId 는 참여하지 않은 사람에게 내보내지 않는다.** 표시에 필요한 것은
+  이름과 포지션이고, 슬롯 참조는 명단 인덱스로 한다.
+- **이어받기 대상은 클라이언트가 고르지 못한다.** 되묻기(`needs-claim`)를 통과한
+  기기에만 서버가 `jam_claim` 쿠키(10분, 방 경로 스코프, httpOnly, 사용 즉시 삭제)를
+  심고, `adoptParticipation` 은 그 쿠키만 근거로 쓴다.
+
+**폐기 결정의 근거.** 위 규칙 아래에서는 "다른 기기에서는 이름을 다시 입력하지
+않는다"는 이 태스크의 전제가 성립하지 않는다. 이름 없이 고를 수 있는 칩 목록은 곧
+링크를 가진 누구나 한 번의 탭으로 남이 될 수 있다는 뜻이다 — id 대신 이름을 키로
+삼아도 마찬가지다. 이름은 결과 화면에 이미 공개되어 있어 비밀이 아니다.
+
+검토한 대안과 버린 이유:
+
+- **(나) 이름만 보여주는 칩 + 되묻기 경유** — id 는 안 나가지만 탭 한 번으로 사칭이
+  되므로, 막은 것을 UI 로 되돌리는 셈이다.
+- **(다) 방 공유 링크와 별개인 비밀(방 암구호)** — 잔여 위험까지 없애는 유일한 안이나,
+  노로그인 앱에 자격 증명 개념을 새로 들이는 설계·UI·저장 변경이 필요하다. 이
+  계획의 범위를 넘는다. 필요해지면 별도 설계로 다룬다.
+
+**대신 이어받기는 이렇게 동작한다.** 다른 기기에서 같은 이름·포지션을 입력하면
+Task 4 의 되묻기 화면이 뜨고, 거기서 "이어서 하기"를 누르면 기존 참여를 가져온다.
+Task 3·4 에서 이미 구현·검증했으므로 추가 작업이 없다.
+
+**남는 위험(감수).** 이름과 포지션은 결과 화면에 공개되므로, 그것을 알고 입력하면
+되묻기를 통과해 이어받을 수 있다. 없앤 것은 "주운 id 로 즉시 둔갑"이고 남은 것은
+"이름·포지션을 알고 입력해야 함"이다. 링크를 아는 사람끼리 쓰는 조율 앱이라는 전제
+아래 감수한다. 전제가 바뀌면 (다)를 꺼낸다.
+
+<details>
+<summary>폐기된 원래 설계 (참고용)</summary>
 
 **Files:**
 - Create: `components/planner/ClaimList.tsx`
@@ -1829,6 +1843,12 @@ git commit -m "feat(claim): 다른 기기에서 칩을 탭해 참여를 이어�
 listParticipantNames 를 listParticipants 로 바꿨다(포지션 포함). 쓰이지 않는
 findParticipant 는 지웠다 — 포지션을 안 돌려주는 두 번째 조회 경로가 된다."
 ```
+
+</details>
+
+> 위 원문의 "이름 노출은 새로 생기는 문제가 아니다"는 맞지만, 문제는 이름 노출이
+> 아니라 **id 노출**이었다. 이름은 표시용이고 id 는 자격 증명이라 성질이 다르다.
+> 그 구분을 놓친 것이 이 설계의 결함이다.
 
 ---
 
