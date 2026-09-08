@@ -11,11 +11,17 @@
 > Neon 은 유휴 상태에서 컴퓨트를 껐다가 요청이 오면 깨운다. 첫 요청이
 > 몇 초 걸릴 수 있는데(cold start), 조율용 앱이라 체감상 문제 없다.
 
-## 먼저: 로컬 테스트는 배포가 필요 없다
+## 먼저: 이 앱에는 로그인이 없다
 
-카카오는 `http://localhost:3001/api/auth/callback/kakao` 같은 **localhost
-리다이렉트 URI 를 허용한다.** 배포는 "다른 사람에게 링크를 보내려면" 필요한 것이고,
-로그인 자체를 시험하려면 로컬로 충분하다.
+신원은 **서버가 심는 httpOnly 쿠키**로 관리한다(`lib/guest.ts`). 계정도, 소셜
+로그인도, 인증 관련 환경 변수도 없다. 예전에는 카카오 로그인을 Auth.js 로 붙였지만
+`8d1d53f` 에서 걷어냈다.
+
+그래서 배포는 "다른 사람에게 링크를 보내려면" 필요한 것이고, 기능 자체는 로컬에서
+전부 시험할 수 있다.
+
+> 로컬 실행은 `.env.local` 이 DB 를 로컬 Postgres 로 고정한다. 그 파일은 커밋되지
+> 않으므로 Vercel 빌드에는 영향이 없다. 자세한 이유는 그 파일의 주석에 있다.
 
 ## 1. Vercel 에 가져오기
 
@@ -23,7 +29,7 @@
 2. **Add New → Project** → 이 저장소 선택 → **Import**
 3. Framework 는 자동으로 Next.js 로 잡힌다. 빌드 설정은 건드리지 않는다.
    - `postinstall` 이 `prisma generate` 를 돌려 클라이언트를 만든다
-   - `build` 가 `prisma migrate deploy` 로 스키마를 적용한 뒤 `next build` 한다
+   - `build` 가 `node scripts/migrate.mjs` 로 스키마를 적용한 뒤 `next build` 한다
    - 생성을 `postinstall` 에 둔 이유: Windows 에서 dev 서버가 Prisma 엔진 DLL 을
      잡고 있으면 빌드 중 재생성이 `EPERM` 으로 실패한다
 4. **Deploy 를 누르기 전에** 아래 환경 변수를 먼저 넣는다
@@ -52,38 +58,30 @@ DATABASE_URL="postgresql://postgres.xxx:PW@aws-0-ap-northeast-2.pooler.supabase.
 pooler(6543) 주소를 쓸 때는 `?pgbouncer=true` 를 붙인다 — Prisma 가 prepared
 statement 를 끈다.
 
-> Supabase 의 Auth·Storage 기능은 쓰지 않는다. 이 앱은 카카오 로그인을 Auth.js 로
-> 직접 처리하므로 Supabase 는 순수 Postgres 로만 쓴다.
+> Supabase 의 Auth·Storage 기능은 쓰지 않는다. 이 앱은 로그인이 없으므로 Supabase 는
+> 순수 Postgres 로만 쓴다.
 
 ### 마이그레이션이 멈추거나 실패하면
 
 빌드의 `prisma migrate deploy` 도 위 주소로 나간다. 커넥션 풀러(PgBouncer)의
 transaction 모드에서는 마이그레이션이 쓰는 advisory lock 이 유지되지 않아, 드물게
-멈추거나 실패할 수 있다. 그럴 때는 환경 변수 하나를 추가한다:
+멈추거나 실패할 수 있다.
 
-```
-PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=true
-```
-
-> Supabase 의 Auth·Storage 기능은 쓰지 않는다. 이 앱은 카카오 로그인을 Auth.js 로
-> 직접 처리하므로 Supabase 는 순수 Postgres 로만 쓴다.
+이 저장소는 그래서 `prisma migrate deploy` 를 직접 부르지 않고
+`scripts/migrate.mjs` 로 감싸 `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=true` 를 붙인다.
+환경 변수로 빼지 않은 이유는 그 스크립트 주석에 적어 두었다 — 변수를 하나 더
+요구하면 배포마다 잊히고, 잊히면 빌드가 깨진다.
 
 ## 3. 환경 변수
 
 Vercel → **Settings → Environment Variables**
 
-필요한 것은 **3개**다. 나머지는 선택.
+필수는 **하나**다.
 
 | 이름 | 필수 | 값 | 어디서 얻나 |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | ✅ | Postgres 연결 문자열 | Neon 통합이 자동 주입 |
-| `AUTH_SECRET` | ✅ | `npx auth secret` 로 생성한 랜덤 값 | 직접 생성 (로컬과 달라도 된다) |
-| `AUTH_KAKAO_ID` | ✅ | 카카오 REST API 키 | 앱 → 플랫폼 키 → REST API 키 |
-| `AUTH_KAKAO_SECRET` | ✅ | 카카오 클라이언트 시크릿 | 앱 → 플랫폼 키 → REST API 키 → 클라이언트 시크릿 |
 | `NEXT_PUBLIC_APP_URL` | — | `https://<배포도메인>` | 비워두는 것을 권한다 (아래 참조) |
-
-> `AUTH_SECRET` 이 없으면 Auth.js 의 모든 엔드포인트가 `MissingSecret` 으로 죽는다.
-> 로그인 화면이 이 경우를 감지해 버튼 대신 원인을 보여준다.
 
 `NEXT_PUBLIC_APP_URL` 은 비워두면 요청 Host 에서 주소를 유도하므로 공유 링크가
 정상 동작한다. 도메인을 고정하고 싶을 때만 채우고, 넣은 뒤에는 **재배포해야
@@ -94,32 +92,22 @@ Vercel → **Settings → Environment Variables**
 Vercel 의 환경 변수는 **기존 배포에 소급 적용되지 않는다.**
 Deployments → 최신 배포 → `⋯` → **Redeploy**.
 
-> `AUTH_URL` 은 넣지 않아도 된다. `auth.ts` 에 `trustHost: true` 를 두었기 때문에
-> Vercel 이 주는 호스트를 그대로 신뢰한다.
+## 4. 프리뷰 배포 주의
 
-## 4. 카카오 리다이렉트 URI 추가
-
-배포 도메인이 정해지면 카카오 콘솔에 **추가로** 등록한다
-(기존 localhost 항목은 지우지 않는다 — 로컬 개발에 계속 필요하다).
-
-**앱 → 플랫폼 키 → REST API 키 → 리다이렉트 URI**
-
-```
-https://<배포도메인>/api/auth/callback/kakao
-```
-
-Vercel 은 커밋마다 프리뷰 도메인을 새로 만드는데, 그 도메인들은 카카오에 등록되지
-않아 로그인이 안 된다(`KOE006`). **프로덕션 도메인에서 로그인을 테스트하자.**
+Vercel 은 커밋마다 프리뷰 도메인을 새로 만든다. 프리뷰 배포가 프로덕션과 같은
+`DATABASE_URL` 을 보면, 프리뷰 빌드의 `migrate deploy` 가 **운영 스키마를 바꾼다.**
+Environment Variables 에서 Production 과 Preview 를 분리해 두는 것이 안전하다.
 
 ## 5. 배포 후 확인
 
 ```
-https://<도메인>/signin          → "카카오로 계속하기" 버튼이 보이는지
-https://<도메인>/planner/new     → 로그인 후 일정 생성
+https://<도메인>/                → 소개 화면
+https://<도메인>/planner/new     → 일정 생성
 ```
 
-마이그레이션은 빌드 단계에서 `prisma migrate deploy` 로 적용된다. 별도로 돌릴 필요
-없다. 시드 데이터는 배포 환경에 넣지 않는다 (`db:seed` 는 로컬 전용).
+이름을 입력하면 서버가 쿠키를 심어 그 기기의 신원이 된다. 마이그레이션은 빌드
+단계에서 적용되므로 별도로 돌릴 필요가 없다. 시드 데이터는 배포 환경에 넣지 않는다
+(`db:seed` 는 로컬 전용).
 
 ## 주의: Hobby 플랜은 상업적 사용 불가
 
