@@ -32,6 +32,14 @@ export default async function ParticipatePage({ params }: Props) {
           {planner.description}
         </p>
       )}
+      {planner.confirmedSongs && (
+        <div className="mx-4 mt-3 rounded-xl border bg-card px-3.5 py-2.5 text-sm">
+          <span className="font-medium text-primary">확정 선곡</span>
+          <p className="mt-1 leading-relaxed whitespace-pre-line text-muted-foreground">
+            {planner.confirmedSongs}
+          </p>
+        </div>
+      )}
       <ParticipationPanel
         plannerId={planner.id}
         grid={planner.grid}

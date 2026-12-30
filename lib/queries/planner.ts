@@ -12,6 +12,7 @@ export type PlannerSummary = {
   id: string
   title: string
   description: string | null
+  confirmedSongs: string | null
   grid: GridSpecDTO
   closedAt: string | null
   participantCount: number
@@ -21,6 +22,7 @@ const plannerSelect = {
   id: true,
   title: true,
   description: true,
+  confirmedSongs: true,
   startDate: true,
   endDate: true,
   startMinute: true,
@@ -41,6 +43,7 @@ export async function getPlannerSummary(id: string): Promise<PlannerSummary | nu
     id: planner.id,
     title: planner.title,
     description: planner.description,
+    confirmedSongs: planner.confirmedSongs,
     grid: toGridSpecDTO(planner),
     closedAt: planner.closedAt?.toISOString() ?? null,
     participantCount: planner._count.participants,

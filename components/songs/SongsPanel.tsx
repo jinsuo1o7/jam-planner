@@ -15,11 +15,13 @@ import type { SongItem } from '@/lib/queries/song';
 import { cn } from '@/lib/utils';
 
 type Props = {
-  plannerId: string;
-  closed: boolean;
-  initialSongs: SongItem[];
+  plannerId: string
+  confirmedSongs: string | null
+  closed: boolean
+  initialSongs: SongItem[]
   /** 참여 중인 사람만 제안·투표할 수 있다 */
-  canWrite: boolean;
+  canWrite: boolean
+  canManage: boolean
 };
 
 type ActionError = { error: string; needsJoin?: boolean };
@@ -28,7 +30,14 @@ function isActionError(value: unknown): value is ActionError {
   return typeof value === 'object' && value !== null && 'error' in value;
 }
 
-export function SongsPanel({ plannerId, closed, initialSongs, canWrite }: Props) {
+export function SongsPanel({
+  plannerId,
+  confirmedSongs,
+  closed,
+  initialSongs,
+  canWrite,
+  canManage,
+}: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const queryKey = ['songs', plannerId, canWrite];
@@ -117,6 +126,32 @@ export function SongsPanel({ plannerId, closed, initialSongs, canWrite }: Props)
           <Lock className="size-4 shrink-0" />
           마감된 방이에요. 목록은 계속 볼 수 있습니다.
         </p>
+      )}
+
+      {(confirmedSongs || canManage) && (
+        <section className="rounded-2xl border bg-card p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-sm font-medium">
+              <Music4 className="size-4 text-primary" />
+              확정 선곡
+            </p>
+            {canManage && (
+              <Link
+                href={`/planner/${plannerId}/manage`}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                {confirmedSongs ? '수정' : '선곡 입력'}
+              </Link>
+            )}
+          </div>
+          {confirmedSongs ? (
+            <p className="mt-2 text-sm leading-relaxed whitespace-pre-line">{confirmedSongs}</p>
+          ) : (
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              아직 확정된 선곡이 없어요. 관리에서 바로 적을 수 있어요.
+            </p>
+          )}
+        </section>
       )}
 
       {canWrite && !closed && (

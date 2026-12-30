@@ -42,6 +42,7 @@ export async function createPlanner(input: unknown): Promise<CreatePlannerState>
   const data = {
     title: v.title,
     description: v.description === '' ? null : v.description,
+    confirmedSongs: v.confirmedSongs === '' ? null : v.confirmedSongs,
     startDate: parseDateOnly(v.startDate),
     endDate: parseDateOnly(v.endDate),
     startMinute: v.startMinute,

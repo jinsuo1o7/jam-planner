@@ -20,7 +20,7 @@ export async function updatePlannerInfo(input: unknown): Promise<AdminResult> {
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? '입력을 확인해 주세요' }
   }
-  const { plannerId, title, description } = parsed.data
+  const { plannerId, title, description, confirmedSongs } = parsed.data
 
   const guard = await requirePlannerAdmin(plannerId)
   if (!guard.ok) return { ok: false, error: guard.error }
@@ -28,9 +28,14 @@ export async function updatePlannerInfo(input: unknown): Promise<AdminResult> {
   try {
     await prisma.planner.update({
       where: { id: plannerId },
-      data: { title, description: description === '' ? null : description },
+      data: {
+        title,
+        description: description === '' ? null : description,
+        confirmedSongs: confirmedSongs === '' ? null : confirmedSongs,
+      },
     })
     revalidatePath(`/planner/${plannerId}`)
+    revalidatePath(`/planner/${plannerId}/songs`)
     return { ok: true }
   } catch (error) {
     console.error('updatePlannerInfo failed', error)

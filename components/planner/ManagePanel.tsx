@@ -29,6 +29,7 @@ type Props = {
   plannerId: string
   title: string
   description: string | null
+  confirmedSongs: string | null
   closed: boolean
   participants: { id: string; name: string }[]
   /** 서버가 판정한 관리 권한 */
@@ -47,6 +48,7 @@ export function ManagePanel({
   plannerId,
   title,
   description,
+  confirmedSongs,
   closed,
   participants,
   canManage,
@@ -56,6 +58,7 @@ export function ManagePanel({
 
   const [draftTitle, setDraftTitle] = useState(title)
   const [draftDescription, setDraftDescription] = useState(description ?? '')
+  const [draftConfirmedSongs, setDraftConfirmedSongs] = useState(confirmedSongs ?? '')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [isPending, startTransition] = useTransition()
 
@@ -119,11 +122,26 @@ export function ManagePanel({
               className="resize-none"
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="manage-confirmed-songs">확정 선곡</Label>
+            <Textarea
+              id="manage-confirmed-songs"
+              value={draftConfirmedSongs}
+              onChange={(e) => setDraftConfirmedSongs(e.target.value)}
+              rows={3}
+              maxLength={500}
+              placeholder="이미 정해진 곡이 있다면 적어 주세요."
+              className="resize-none"
+            />
+          </div>
         </div>
         <Button
           className="mt-3 h-11 w-full"
           disabled={
-            isPending || (draftTitle === title && draftDescription === (description ?? ''))
+            isPending ||
+            (draftTitle === title &&
+              draftDescription === (description ?? '') &&
+              draftConfirmedSongs === (confirmedSongs ?? ''))
           }
           onClick={() =>
             run(
@@ -132,6 +150,7 @@ export function ManagePanel({
                   plannerId,
                   title: draftTitle,
                   description: draftDescription,
+                  confirmedSongs: draftConfirmedSongs,
                 }),
               '수정했어요'
             )

@@ -89,9 +89,10 @@ model VerificationToken {
 
 model Planner {
   /// nanoid(10) — 짧은 공유 링크용. 애플리케이션에서 생성한다.
-  id          String    @id
-  title       String
-  description String?
+  id             String    @id
+  title          String
+  description    String?
+  confirmedSongs String?
 
   /// 만든 사람. 관리 권한의 1차 근거. 로그인 도입 이전 일정은 null.
   ownerId String?

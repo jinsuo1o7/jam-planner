@@ -58,6 +58,7 @@ export default async function ManagePage({ params }: Props) {
           plannerId={planner.id}
           title={planner.title}
           description={planner.description}
+          confirmedSongs={planner.confirmedSongs}
           closed={planner.closedAt !== null}
           participants={participants}
           canManage={canManage}
