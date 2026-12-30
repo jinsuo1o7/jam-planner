@@ -208,6 +208,7 @@ export function CreatePlannerForm() {
             placeholder="예: 8월 정기 합주"
             autoComplete="off"
             enterKeyHint="next"
+            className="h-11"
             {...register('title')}
           />
         </Field>
@@ -230,14 +231,14 @@ export function CreatePlannerForm() {
         <fieldset className="space-y-4">
           <legend className="text-base font-semibold">언제 모일까요</legend>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="시작 날짜" htmlFor="startDate" error={errors.startDate?.message}>
               <Input
                 id="startDate"
                 type="date"
                 min={today}
                 // 기본 h-8(32px)은 터치 목표 44px 기준에 미달한다
-                className="h-11 px-2"
+                className="h-11 px-3"
                 {...register('startDate')}
               />
             </Field>
@@ -246,7 +247,7 @@ export function CreatePlannerForm() {
                 id="endDate"
                 type="date"
                 min={DATE_ONLY.test(startDate) ? startDate : today}
-                className="h-11 px-2"
+                className="h-11 px-3"
                 {...register('endDate')}
               />
             </Field>
@@ -262,7 +263,7 @@ export function CreatePlannerForm() {
                     value={String(field.value)}
                     onValueChange={(v) => field.onChange(Number(v))}
                   >
-                    <SelectTrigger className="tabular w-full">
+                    <SelectTrigger className="tabular h-11! w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -286,7 +287,7 @@ export function CreatePlannerForm() {
                     value={String(field.value)}
                     onValueChange={(v) => field.onChange(Number(v))}
                   >
-                    <SelectTrigger className="tabular w-full">
+                    <SelectTrigger className="tabular h-11! w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

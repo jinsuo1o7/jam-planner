@@ -19,7 +19,7 @@ export function ShareLinkField({ url }: { url: string }) {
         readOnly
         value={url}
         onFocus={(e) => e.currentTarget.select()}
-        className="h-11 min-w-0 flex-1 rounded-lg border bg-muted/50 px-3 text-sm text-muted-foreground"
+        className="h-11 min-w-0 flex-1 rounded-lg border bg-muted/50 px-3 text-base text-muted-foreground sm:text-sm"
       />
       <CopyLinkButton url={url} />
     </div>

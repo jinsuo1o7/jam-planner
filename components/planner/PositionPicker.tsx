@@ -83,6 +83,7 @@ export function PositionPicker({ value, onChange, disabled }: Props) {
           maxLength={12}
           autoComplete="off"
           disabled={disabled}
+          className="h-11"
         />
       )}
     </div>

@@ -168,6 +168,7 @@ export function SongsPanel({
               placeholder="곡 제목"
               maxLength={80}
               autoComplete="off"
+              className="h-11"
             />
             <Label htmlFor="song-artist" className="sr-only">
               아티스트
@@ -179,6 +180,7 @@ export function SongsPanel({
               placeholder="아티스트 (선택)"
               maxLength={60}
               autoComplete="off"
+              className="h-11"
             />
           </div>
           <Button type="submit" className="mt-3 h-11 w-full" disabled={isAdding || title.trim() === ''}>

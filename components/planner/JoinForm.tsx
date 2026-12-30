@@ -156,6 +156,7 @@ export function JoinForm({
           autoComplete="off"
           enterKeyHint="done"
           disabled={isPending}
+          className="h-11"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'display-name-error' : undefined}
         />

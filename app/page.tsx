@@ -122,7 +122,7 @@ export default function Home() {
         ))}
       </ol>
 
-      <div className="mt-10 flex items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-3.5">
+      <div className="mt-10 flex items-center justify-around gap-2 rounded-2xl border bg-card px-4 py-3.5">
         {EXTRAS.map(({ icon: Icon, label }) => (
           <span key={label} className="flex min-w-0 flex-col items-center gap-1.5">
             <Icon className="size-4 text-primary" />

@@ -109,6 +109,7 @@ export function ManagePanel({
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
               maxLength={60}
+              className="h-11"
             />
           </div>
           <div className="space-y-2">
