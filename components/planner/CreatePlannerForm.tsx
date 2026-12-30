@@ -105,7 +105,6 @@ export function CreatePlannerForm() {
     defaultValues: {
       title: '',
       description: '',
-      confirmedSongs: '',
       startDate: '',
       endDate: '',
       startMinute: 18 * 60,
@@ -217,29 +216,14 @@ export function CreatePlannerForm() {
           label="설명"
           htmlFor="description"
           error={errors.description?.message}
-          hint="장소나 준비물처럼 참여자가 알아야 할 내용을 적어 주세요. 비워도 됩니다."
+          hint="장소나 준비물처럼 참여자가 알아야 할 내용을 적어 주세요."
         >
           <Textarea
             id="description"
             rows={3}
-            placeholder="예: 홍대 사운드홀 예약 예정. 드럼 스틱은 각자 지참!"
+            placeholder="예: 홍대 사운드홀 예약 예정. 드럼 스틱은 각자 지참! (비워도 됩니다)"
             className="resize-none"
             {...register('description')}
-          />
-        </Field>
-
-        <Field
-          label="확정 선곡"
-          htmlFor="confirmedSongs"
-          error={errors.confirmedSongs?.message}
-          hint="이미 정해진 곡이 있다면 적어 주세요. 방을 만든 뒤에도 바꿀 수 있어요."
-        >
-          <Textarea
-            id="confirmedSongs"
-            rows={2}
-            placeholder="예: 1. Loveholic - Loveholic&#10;2. 윤도현밴드 - 나는 나비"
-            className="resize-none"
-            {...register('confirmedSongs')}
           />
         </Field>
 
