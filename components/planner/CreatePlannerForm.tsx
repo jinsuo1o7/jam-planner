@@ -109,7 +109,7 @@ export function CreatePlannerForm() {
       endDate: '',
       startMinute: 18 * 60,
       endMinute: 23 * 60,
-      slotMinutes: 30,
+      slotMinutes: 60,
       timezone: DEFAULT_TIMEZONE,
     },
   })
