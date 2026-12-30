@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation';
 import { CalendarCheck, ChartNoAxesColumn, CircleCheckBig } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { QrCode } from '@/components/share/QrCode';
 import { ShareButton } from '@/components/share/ShareButton';
 import { ShareLinkField } from '@/components/share/ShareLinkField';
 import { prisma } from '@/lib/db';
