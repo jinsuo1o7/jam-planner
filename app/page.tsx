@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, MessagesSquare, Music4, UsersRound } from 'lucide-react';
+import { ArrowRight, Music4, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { RecentRooms } from '@/components/planner/RecentRooms';
@@ -37,7 +37,6 @@ const STEPS = [
 const EXTRAS = [
   { icon: UsersRound, label: '누가 되는지' },
   { icon: Music4, label: '하고 싶은 곡' },
-  { icon: MessagesSquare, label: '회의실 대화' },
 ];
 
 function OverlapPreview() {
