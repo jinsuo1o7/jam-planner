@@ -7,6 +7,7 @@
  * 겹침이 고르지 않은 응답을 만들어 둔다. 여러 번 실행해도 안전하다.
  */
 import { PrismaClient } from '@prisma/client'
+import { identityKeyOf } from '../lib/identity'
 import { slotStartAt, type GridSpec } from '../lib/slots'
 
 const prisma = new PrismaClient()
@@ -28,6 +29,17 @@ const availabilityByName: Record<string, [number, number][]> = {
   민호: [[0, 3], [0, 4], [2, 4], [2, 5], [2, 6], [2, 7], [3, 2], [3, 3]],
   하늘: [[0, 4], [2, 5], [2, 6], [4, 0], [4, 1], [4, 2]],
   도윤: [[1, 0], [1, 1], [2, 5], [2, 6], [3, 2], [4, 1]],
+}
+
+/**
+ * 마이그레이션 검증을 위해 레거시 이름 형태를 일부러 섞는다.
+ * - "지수(기타)"  → 별칭 목록에 있으니 분해된다
+ * - "민호(대타)"  → 알려지지 않은 괄호라 그대로 남는다
+ * - "하늘", "도윤" → 괄호 없음
+ */
+const legacyNames: Record<string, string> = {
+  지수: '지수(기타)',
+  민호: '민호(대타)',
 }
 
 const songs: { title: string; artist: string; memo?: string; by: string; votedBy: string[] }[] = [
@@ -73,7 +85,13 @@ const planner = await prisma.planner.create({
 const participants = new Map<string, string>()
 for (const name of Object.keys(availabilityByName)) {
   const p = await prisma.participant.create({
-    data: { plannerId: planner.id, userId: demoUsers.get(name), name },
+    data: {
+      plannerId: planner.id,
+      userId: demoUsers.get(name),
+      name: legacyNames[name] ?? name,
+      nameKey: identityKeyOf(legacyNames[name] ?? name),
+      positionKey: '',
+    },
   })
   participants.set(name, p.id)
 

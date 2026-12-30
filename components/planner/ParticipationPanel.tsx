@@ -29,7 +29,7 @@ type Props = {
   grid: GridSpecDTO
   closed: boolean
   /** 이 방에서의 나. 아직 참여하지 않았으면 null */
-  me: { participantId: string; name: string } | null
+  me: { participantId: string; name: string; position: string | null } | null
   /** 서버에서 복원한 내 선택 (로그인 덕분에 첫 렌더부터 채워진다) */
   initialSlots: string[]
 }
@@ -83,7 +83,11 @@ export function ParticipationPanel({
      시간표가 화면보다 클 때만 "이동"이 필요해진다. */
   const [paintMode, setPaintMode] = useState(true)
   const [editingName, setEditingName] = useState(false)
-  const [nameOverride, setNameOverride] = useState<string | null>(null)
+  /** RSC 갱신이 도착하기 전에 화면을 먼저 맞추는 데 쓴다. */
+  const [savedOverride, setSavedOverride] = useState<{
+    name: string
+    position: string | null
+  } | null>(null)
 
   const save = useCallback(
     async (value: Set<string>) => {
@@ -142,16 +146,25 @@ export function ParticipationPanel({
     )
   }
 
+  /**
+   * 방금 저장한 값이 있으면 그것을, 없으면 서버가 준 값을 쓴다.
+   *
+   * `savedOverride?.position ?? me.position` 로 쓰면 안 된다. 포지션을 일부러 비운 경우
+   * savedOverride.position 이 null 이라 ?? 가 서버의 옛 값으로 흘러가고, 방금 지운
+   * 포지션이 되살아난다. 있고 없고(존재 여부)로 판단해야지 값의 참/거짓으로 판단하면 안 된다.
+   */
+  const shown = savedOverride ?? { name: me.name, position: me.position }
+
   if (editingName) {
     return (
       <div className="px-5 py-6">
         <JoinForm
           plannerId={plannerId}
-          defaultName={nameOverride ?? me.name}
+          defaultName={shown.name}
+          defaultPosition={shown.position}
           isEditing
-          onDone={(savedName) => {
-            // RSC 갱신이 도착하기 전에 화면을 먼저 맞춘다
-            if (savedName) setNameOverride(savedName)
+          onDone={(saved) => {
+            if (saved) setSavedOverride(saved)
             setEditingName(false)
           }}
         />
@@ -170,7 +183,13 @@ export function ParticipationPanel({
           className="flex min-w-0 items-center gap-1 text-sm disabled:opacity-100"
         >
           <span className="truncate">
-            <span className="font-medium">{nameOverride ?? me.name}</span>
+            <span className="font-medium">{shown.name}</span>
+            {shown.position && (
+              <span className="text-muted-foreground">
+                {' · '}
+                {shown.position}
+              </span>
+            )}
             <span className="text-muted-foreground"> 님으로 참여 중</span>
           </span>
           {!closed && <Pencil className="size-3.5 shrink-0 text-muted-foreground" />}

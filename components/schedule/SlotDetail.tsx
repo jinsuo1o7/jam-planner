@@ -7,7 +7,7 @@ import type { GridSpecDTO } from '@/lib/slots'
 type Props = {
   slotKey: string | null
   spec: GridSpecDTO
-  participants: { id: string; name: string }[]
+  participants: { name: string }[]
   bySlot: Record<string, number[]>
 }
 
@@ -54,8 +54,11 @@ export function SlotDetail({ slotKey, spec, participants, bySlot }: Props) {
   }
 
   const availableIndexes = new Set(bySlot[slotKey] ?? [])
-  const available = participants.filter((_, i) => availableIndexes.has(i))
-  const unavailable = participants.filter((_, i) => !availableIndexes.has(i))
+  // 명단에서의 자리를 들고 다닌다. bySlot 이 가리키는 값과 같은 기준이라, 동명이인이
+  // 있어도 목록 key 가 섞이지 않는다.
+  const indexed = participants.map((p, index) => ({ ...p, index }))
+  const available = indexed.filter(({ index }) => availableIndexes.has(index))
+  const unavailable = indexed.filter(({ index }) => !availableIndexes.has(index))
 
   const start = new Date(slotKey)
   const end = new Date(start.getTime() + spec.slotMinutes * 60_000)
@@ -77,7 +80,7 @@ export function SlotDetail({ slotKey, spec, participants, bySlot }: Props) {
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {available.map((p) => (
             <li
-              key={p.id}
+              key={p.index}
               className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground"
             >
               {p.name}
@@ -92,7 +95,7 @@ export function SlotDetail({ slotKey, spec, participants, bySlot }: Props) {
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {unavailable.map((p) => (
               <li
-                key={p.id}
+                key={p.index}
                 className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground line-through"
               >
                 {p.name}
