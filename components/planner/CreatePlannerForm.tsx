@@ -208,7 +208,7 @@ export function CreatePlannerForm() {
             placeholder="예: 8월 정기 합주"
             autoComplete="off"
             enterKeyHint="next"
-            className="h-11"
+            className="h-11 px-3"
             {...register('title')}
           />
         </Field>
@@ -223,7 +223,7 @@ export function CreatePlannerForm() {
             id="description"
             rows={3}
             placeholder="예: 홍대 사운드홀 예약 예정. 드럼 스틱은 각자 지참! (비워도 됩니다)"
-            className="resize-none"
+            className="resize-none px-3"
             {...register('description')}
           />
         </Field>
@@ -237,8 +237,8 @@ export function CreatePlannerForm() {
                 id="startDate"
                 type="date"
                 min={today}
-                // 기본 h-8(32px)은 터치 목표 44px 기준에 미달한다
-                className="h-11 px-3"
+                // iOS Safari 의 date input 이 기본 폭을 넘기거나 좌우 여백이 어긋나는 것을 막는다
+                className="h-11 w-full max-w-full min-w-0 appearance-none px-3 text-left"
                 {...register('startDate')}
               />
             </Field>
@@ -247,7 +247,7 @@ export function CreatePlannerForm() {
                 id="endDate"
                 type="date"
                 min={DATE_ONLY.test(startDate) ? startDate : today}
-                className="h-11 px-3"
+                className="h-11 w-full max-w-full min-w-0 appearance-none px-3 text-left"
                 {...register('endDate')}
               />
             </Field>

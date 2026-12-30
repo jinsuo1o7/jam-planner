@@ -142,7 +142,8 @@
   html {
     @apply font-sans;
     /* 모바일 가로 스크롤 시간표가 페이지 전체를 흔들지 않게 한다 */
-    overscroll-behavior-y: none;
+    overflow-x: clip;
+    overscroll-behavior: none;
     -webkit-text-size-adjust: 100%;
   }
 
