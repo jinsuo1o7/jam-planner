@@ -34,10 +34,6 @@ type Props = {
   initialSlots: string[]
 }
 
-/** 읽기 전용 격자에 넘기는 고정 값 — 매 렌더 새 객체를 만들지 않는다. */
-const EMPTY_SELECTION = new Set<string>()
-const noop = () => {}
-
 function SaveIndicator({ state, onRetry }: { state: string; onRetry: () => void }) {
   if (state === 'error') {
     return (
@@ -109,7 +105,7 @@ export function ParticipationPanel({
     enabled: me !== null && !closed,
   })
 
-  // 아직 참여하지 않은 상태 — 시간표는 볼 수 있게 두고 쓰기만 막는다.
+  // 아직 참여하지 않은 상태 — 이름 입력을 먼저 끝내야 시간표를 고를 수 있다.
   if (!me) {
     return (
       <div className="px-5 py-6">
@@ -129,18 +125,6 @@ export function ParticipationPanel({
               결과만 보기
             </Link>
           </Button>
-        </div>
-
-        {/* 참여하지 않아도 어떤 날짜·시간을 조율하는지는 볼 수 있어야 한다. */}
-        <div className="mt-6">
-          <p className="mb-2 text-xs text-muted-foreground">조율 중인 시간표</p>
-          <SelectableGrid
-            spec={grid}
-            selected={EMPTY_SELECTION}
-            onChange={noop}
-            disabled
-            className="max-h-[min(45vh,24rem)]"
-          />
         </div>
       </div>
     )
