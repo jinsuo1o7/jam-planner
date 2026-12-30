@@ -29,7 +29,15 @@ export function identityKeyOf(value: string | null | undefined): string {
 }
 
 /** 참여 폼에서 한 번 탭으로 고를 수 있는 포지션. 이 목록에 없으면 직접 입력한다. */
-export const POSITION_CHIPS = ['보컬', '기타', '베이스', '드럼', '키보드'] as const
+export const POSITION_CHIPS = [
+  '보컬(남)',
+  '보컬(여)',
+  '리드기타',
+  '리듬기타',
+  '베이스',
+  '드럼',
+  '키보드',
+] as const
 
 /**
  * 한 줄 텍스트로 쓸 표시 이름. 곡 제안자, 메시지 작성자처럼 스타일을 나눌 필요가
